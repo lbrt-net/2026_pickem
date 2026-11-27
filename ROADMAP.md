@@ -2,6 +2,14 @@
 
 The plan of attack, decisions made, and decisions still open. Update this file as things land.
 
+## TODO mid-December: database disk (2026-11-27)
+The Railway volume is capped at 500 MB (434 MB usable) and won't be raised. 2026-11-27, after compacting nba_live_raw,
+nba_shot_charts and nba_player_games: 143 MB free. It shrinks ~4 MB per game night, almost all nba_live_snapshots
+(nothing deletes them) → tight around early January. **Mid-December, pick one:** another one-time trim (snapshots older
+than 3 days, as on 2026-11-25), or the code change that deletes a game's snapshots 3 days after it ends. Never one big
+DELETE on a near-full disk (that crashed the site 2026-11-25): check `df -h /var/lib/postgresql/data` first, go in small
+steps, CHECKPOINT between, and take a local backup (backups/db/) first.
+
 ## Pickups for winless teams (built 2026-11-08)
 Roster's collapsed Pickups card, 0-3 and worse only (DECISIONS.md 2026-11-08): Start / Add / Drop from the week
 projection; free agents only if they'd count that week (waiver timing). Backtest: PROJECTIONS.md "Bench-tier one-week
