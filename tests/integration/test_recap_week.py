@@ -3,7 +3,7 @@ optional awards only when they qualify. Draft Value is live from Week 1's start.
 from datetime import date
 
 from backend.fantasy_2026_27 import recap
-from tests.integration.conftest import S
+from tests.integration.conftest import A, S
 
 
 def test_week_report_after_the_week_ends(league):
@@ -134,3 +134,23 @@ def test_draft_value_replacement_is_a_level_not_one_player(league):
         draft["replacement"][pos] = {**draft["replacement"][pos], "id": "never-played"}
     b = recap.draft_value(cur, S, draft)
     assert [p["actual"] for p in a["picks"]] == [p["actual"] for p in b["picks"]]
+
+
+def test_pickup_that_benched_a_starter_is_measured_against_him(league):
+    """2026-11-29 (Mits: dropped Davion Mitchell for the Grizzlies, who took OKC's team spot; OKC to the bench): an add
+    with no drop of his own kind is measured against the starter of his kind he pushed to the bench — not an open spot."""
+    from backend.fantasy_2026_27 import lineup, transactions
+    cur = league.cur
+    cur.execute("""INSERT INTO nba_games (game_id, season, game_type, game_date, status, home_team, away_team, home_score, away_score)
+                   VALUES ('g9', '2025-26', 'regular', '2025-10-29', 'final', 'CCC', 'AAA', 100, 90)""")
+    cur.execute("""INSERT INTO nba_player_games (game_id, player_id, season, player_name, team, starter, minutes, pts, dreb, ast, fgm, fga)
+                   VALUES ('g9', 'pc2', '2025-26', 'pc2', 'CCC', TRUE, 30, 40, 10, 5, 20, 20)""")
+    league.commit()
+    league.clock(date(2025, 10, 27))                                  # week 2, before any game
+    transactions.checkout(cur, S, {"is_admin": True}, A, ["pc2"], [], apply=True)
+    lineup.move(cur, S, {"is_admin": True}, A, "pc2", "C", swap_with="pb1")   # pb1 (Week 1's C) to the bench
+    league.commit()
+    league.clock(date(2025, 11, 3))
+    p = recap.weekly(cur, S, 2)["awards"]["pickups"][0]
+    assert p["added"]["id"] == "pc2" and p["dropped"]["id"] == "pb1" and p["dropped"].get("benched")
+    assert p["gain"] == round(p["added"]["score"] - p["dropped"]["score"], 1)

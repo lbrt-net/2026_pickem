@@ -489,9 +489,20 @@ def weekly(cur, scenario: str, week_no: int, preview: bool = False, explain: boo
             was_ir = {e["id"] for e in lineups.get((mv["team_id"], week_no - 1), []) if e["slot"] == "IR"}
             ir = next((e for e in lineups.get((mv["team_id"], week_no), []) if e["slot"] == "IR" and ("ir", e["id"]) not in used
                        and e["id"] not in was_ir and ent(e["id"])["kind"] == ad["kind"]), None)
+            # else the one he pushed to the bench: same kind, started for that team last week, on its bench this week
+            # (2026-11-29: Mits dropped Davion Mitchell for the Grizzlies, who took OKC's team spot — read as an open
+            # spot; a player can't play the team spot, so the Grizzlies replaced OKC)
+            benched = None
+            if not ir and slot_in_week.get((mv["team_id"], mv["entity_id"])) in STARTER:
+                was_on = {e["id"] for e in lineups.get((mv["team_id"], week_no - 1), []) if e["slot"] in STARTER}
+                benched = next((e for e in lineups.get((mv["team_id"], week_no), []) if e["slot"] == "BENCH" and e["id"] in was_on
+                                and ("bench", e["id"]) not in used and ent(e["id"])["kind"] == ad["kind"]), None)
             if ir:
                 used.add(("ir", ir["id"]))
                 dr = {**ent(ir["id"]), "ir": True}  # moved to IR, not dropped
+            elif benched:
+                used.add(("bench", benched["id"]))
+                dr = {**ent(benched["id"]), "benched": True}  # sent to the bench, not dropped
             else:
                 dr = None
         if dr and ad["score"] <= dr["score"]:

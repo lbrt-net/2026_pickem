@@ -195,9 +195,10 @@ function Awards({ a, teams }) {
       [L, R, lw, rw, gray, num, cls] = [q.sat, q.started, "bench", "started", false, `−${fmt(q.points)}`, "neg"];
     } else {
       const g = q.gain ?? q.added.score;
-      [L, R, lw, rw, gray, num] = [q.added, q.dropped, q.started ? "started" : "bench", !q.dropped ? "open spot" : q.dropped.ir ? "to IR" : "dropped", true, signed(g)];
+      [L, R, lw, rw, gray, num] = [q.added, q.dropped, q.started ? "started" : "bench",
+        !q.dropped ? "open spot" : q.dropped.ir ? "to IR" : q.dropped.benched ? "to bench" : "dropped", !q.dropped?.benched, signed(g)];
       cls = q.started ? "pos" : "idle";
-      mark = q.dropped?.ir ? "ir" : "drop";
+      mark = q.dropped?.ir ? "ir" : q.dropped?.benched ? "" : "drop";
     }
     const side = (e, w, g) => (
       <div className={`sx-p${g ? " gray" : ""}`}>
