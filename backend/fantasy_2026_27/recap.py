@@ -453,6 +453,7 @@ def weekly(cur, scenario: str, week_no: int, preview: bool = False, explain: boo
                         and abs((a["at"] - d["at"]).total_seconds()) <= 5), key=lambda a: abs((a["at"] - d["at"]).total_seconds()), default=None)
             if mate:
                 own[id(d)] = mate["id"]
+    room = sum(n for s, n in league_settings(cur, scenario)["roster_slots"].items() if s != "IR")  # roster spots, IR aside
     picks = []
     considered = []  # preview only: every add and what happened to it
     used = set()  # each drop pairs with one add
@@ -503,8 +504,21 @@ def weekly(cur, scenario: str, week_no: int, preview: bool = False, explain: boo
             elif benched:
                 used.add(("bench", benched["id"]))
                 dr = {**ent(benched["id"]), "benched": True}  # sent to the bench, not dropped
+            elif len([e for e in lineups.get((mv["team_id"], week_no - 1), []) if e["slot"] != "IR"]) < room \
+                    or (mv["team_id"], week_no - 1) not in lineups:
+                dr = None  # a real open spot: the team had an empty roster spot the week before
             else:
-                dr = None
+                # 2026-11-29: no open spot without an empty roster spot the week before — he replaced the drop he
+                # came with (any kind), else the team's latest unpaired drop; with neither, he's left out
+                anyk = [d for d in moves + earlier if d["kind"] == "drop" and d["team_id"] == mv["team_id"] and id(d) not in used
+                        and own.get(id(d), mv["id"]) == mv["id"] and d["at"] <= mv["at"] + timedelta(seconds=5)]
+                drop = (next((d for d in anyk if own.get(id(d)) == mv["id"]), None)
+                        or max(anyk, key=lambda d: d["at"], default=None))
+                if not drop:
+                    considered.append({"team_id": mv["team_id"], "id": mv["entity_id"], "why": "no drop and no empty spot the week before"})
+                    continue
+                used.add(id(drop))
+                dr = ent(drop["entity_id"])
         if dr and ad["score"] <= dr["score"]:
             considered.append({"team_id": mv["team_id"], "id": mv["entity_id"], "why": f"{ad['score']} <= {dr['name']} {dr['score']}"})
             continue  # a pickup of the week beats who he replaced

@@ -154,3 +154,23 @@ def test_pickup_that_benched_a_starter_is_measured_against_him(league):
     p = recap.weekly(cur, S, 2)["awards"]["pickups"][0]
     assert p["added"]["id"] == "pc2" and p["dropped"]["id"] == "pb1" and p["dropped"].get("benched")
     assert p["gain"] == round(p["added"]["score"] - p["dropped"]["score"], 1)
+
+
+def test_no_open_spot_without_an_empty_roster_spot_the_week_before(league):
+    """2026-11-29: a pickup only counts as filling an open spot if his team had an empty roster spot the week before;
+    with a full roster he replaced the drop he came with, whatever its kind (NBA team for a player)."""
+    from backend.fantasy_2026_27 import transactions
+    cur = league.cur
+    cur.execute("INSERT INTO fantasy_nba_teams (id, name) VALUES ('CCC', 'Cees') ON CONFLICT (id) DO NOTHING")
+    cur.execute("""INSERT INTO nba_games (game_id, season, game_type, game_date, status, home_team, away_team, home_score, away_score)
+                   VALUES ('g9', '2025-26', 'regular', '2025-10-29', 'final', 'CCC', 'AAA', 130, 90)""")
+    cur.execute("""INSERT INTO fantasy_rosters (scenario, team_id, slot, player_id) VALUES (%s, %s, 'F', 'pc1'), (%s, %s, 'BENCH', 'pc2')""",
+                (S, A, S, A))                                         # A: all 4 spots full from week 1
+    league.commit()
+    league.clock(date(2025, 10, 27))                                  # week 2
+    transactions.checkout(cur, S, {"is_admin": True}, A, ["CCC"], ["pc2"], apply=True)
+    league.commit()
+    league.clock(date(2025, 11, 3))
+    r = recap.weekly(cur, S, 2, explain=True)
+    p = next(x for x in r["awards"]["pickups"] if x["added"]["id"] == "CCC")
+    assert p["dropped"] and p["dropped"]["id"] == "pc2", r["pickups_considered"]
