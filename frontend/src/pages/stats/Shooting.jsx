@@ -64,6 +64,10 @@ function Cell({ col, r, shades }) {
   );
 }
 
+function shortDate(d) {
+  return new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
 function ordinal(n) {
   const s = ["th", "st", "nd", "rd"], v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
@@ -230,6 +234,7 @@ export default function Shooting() {
   const [team, setTeam] = useState("");
   const [page, setPage] = useState(0);
   const [minShots, setMinShots] = useState(0);
+  const [span, setSpan] = useState("season");     // season | recent = the last 28 days (2026-11-29)
   const PAGE = 25;
 
   const league = useLeague();
@@ -237,14 +242,16 @@ export default function Shooting() {
     fetch(`${API}/nba/stats/shot-value${leagueQ(league)}`, { credentials: "include" }).then(r => r.json()).then(setData).catch(() => setData({ players: [] }));
   }, [league]);
 
+  const recent = data?.recent;
+  const all = useMemo(() => (span === "recent" && recent ? recent.players : data?.players) || [], [data, recent, span]);
   const rows = useMemo(() => {
-    const list = (data?.players || []).filter(p => matches(p.name, query) && (!team || (p.team || "").split("/").includes(team)) && p.shots >= minShots);
+    const list = all.filter(p => matches(p.name, query) && (!team || (p.team || "").split("/").includes(team)) && p.shots >= minShots);
     const k = sort.key, d = sort.dir * (end === "best" ? 1 : -1);
     list.sort((a, b) => (typeof a[k] === "string" ? a[k].localeCompare(b[k]) : (a[k] ?? -1e9) - (b[k] ?? -1e9)) * d);
     return list;
-  }, [data, sort, end, query, team, minShots]);
-  const shades = useMemo(() => Object.fromEntries(["added75", "lg75", "rep75", "added"].map(k => [k, makeShade((data?.players || []).map(p => p[k]))])), [data]);
-  const teams = useMemo(() => [...new Set((data?.players || []).flatMap(p => (p.team || "").split("/")))].filter(Boolean).sort(), [data]);
+  }, [all, sort, end, query, team, minShots]);
+  const shades = useMemo(() => Object.fromEntries(["added75", "lg75", "rep75", "added"].map(k => [k, makeShade(all.map(p => p[k]))])), [all]);
+  const teams = useMemo(() => [...new Set(all.flatMap(p => (p.team || "").split("/")))].filter(Boolean).sort(), [all]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const pg = Math.min(page, pages - 1);
   const slice = rows.slice(pg * PAGE, pg * PAGE + PAGE);
@@ -264,10 +271,11 @@ export default function Shooting() {
         <StatsNav />
         <div className="sh-head">
           <h1 className="sh-title">Shooting</h1>
-          <span className="sh-meta">{seasonLabel(data?.meta, league)} · top 300 shot-takers · per 75 possessions</span>
+          <span className="sh-meta">{span === "recent" && recent ? `Last ${recent.days} days · ${shortDate(recent.from)} – ${shortDate(recent.to)} · ${recent.games} games` : seasonLabel(data?.meta, league)} · top 300 shot-takers · per 75 possessions</span>
         </div>
         <ShootingTabs />
         <div className="sh-bar">
+          {recent && <Seg label="Games" value={span} options={[{ v: "season", l: "Season" }, { v: "recent", l: `Last ${recent.days} days` }]} onChange={v => { setSpan(v); setPage(0); }} />}
           <Seg label="Show" value={end} options={[{ v: "best", l: "Best first" }, { v: "worst", l: "Worst first" }]} onChange={v => { setEnd(v); setPage(0); }} />
           <TableFilter query={query} setQuery={q => { setQuery(q); setPage(0); }} team={team} setTeam={t => { setTeam(t); setPage(0); }} teams={teams} />
           <select className="sh-min" value={minShots} onChange={e => { setMinShots(+e.target.value); setPage(0); }} aria-label="Minimum shots">
