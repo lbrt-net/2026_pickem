@@ -11,10 +11,10 @@
 .sh-seg button[aria-checked="true"] { background: var(--surface-3); font-weight: 700; }
 .sh-card { border-radius: 12px; overflow-x: auto; background: var(--surface); min-width: 0; }
 .sh-table { width: 100%; min-width: 860px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.sh-table th { height: 30px; padding: 0 8px; background: var(--surface-2); font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; text-align: right; white-space: nowrap; cursor: pointer; user-select: none; }
+.sh-table th { height: 30px; padding: 0 6px; background: var(--surface-2); font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; text-align: right; white-space: nowrap; cursor: pointer; user-select: none; }
 .sh-table th.on { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--accent); }
 .sh-table th.l, .sh-table td.l { text-align: left; }
-.sh-table td { height: 36px; padding: 0 8px; border-bottom: 1px solid rgba(0,0,0,.35); font: 600 var(--fs-md) var(--font-body); text-align: right; white-space: nowrap; }
+.sh-table td { height: 36px; padding: 0 6px; border-bottom: 1px solid rgba(0,0,0,.35); font: 600 var(--fs-md) var(--font-body); text-align: right; white-space: nowrap; }
 .sh-table tr:last-child td { border-bottom: 0; }
 .sh-table td.rk { font: 700 var(--fs-base) var(--font-body); width: 32px; }
 .sh-table td.name { font: 700 var(--fs-md) var(--font-body); }
@@ -27,7 +27,7 @@
 .sh-table td.exp, .sh-table td.exp .sh-v { font-style: italic; color: var(--accent-blue); }
 .sh-table td.exp .sh-v i { color: var(--text); font-style: normal; }
 /* shot diet: rim · short · mid · long two · three, one bar, widths = shares */
-.sh-diet { display: inline-flex; width: 110px; height: 9px; border-radius: 3px; overflow: hidden; vertical-align: middle; background: var(--slot-empty); }
+.sh-diet { display: inline-flex; width: 84px; height: 9px; border-radius: 3px; overflow: hidden; vertical-align: middle; background: var(--slot-empty); }
 .sh-diet i { display: block; height: 100%; }
 .sh-diet .d0 { background: var(--accent); }
 .sh-diet .d1 { background: color-mix(in srgb, var(--text) 75%, transparent); }
@@ -49,7 +49,7 @@
 .sh-panel-name { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
 .sh-panel-name b { font: 700 var(--fs-lg) var(--font-body); }
 .sh-panel-team { font: 500 var(--fs-sm) var(--font-body); }
-.sh-panel-nums { display: grid; grid-template-columns: repeat(5, auto); gap: 6px 14px; justify-content: start; }
+.sh-panel-nums { display: grid; grid-template-columns: repeat(3, auto); gap: 6px 14px; justify-content: start; }
 .sh-panel-nums div { display: grid; line-height: 1.05; }
 .sh-panel-nums b { font: 800 var(--fs-xl) var(--font-body); font-variant-numeric: tabular-nums; }
 .sh-panel-nums b.neg { color: var(--accent-red); }
@@ -88,3 +88,13 @@
 .sh-line .pt.dn { fill: var(--accent-red); }
 .sh-line-key .pt.up::before { background: var(--accent-green); }
 .sh-line-key .pt.dn::before { background: var(--accent-red); }
+
+/* hex chart (2026-11-29): dark court, hex area = shots per 75, fill = pink above / blue below the league from that spot */
+.hx svg { width: 100%; height: auto; display: block; }
+.hx-court rect, .hx-court path, .hx-court line, .hx-court circle { fill: none; stroke: var(--border); stroke-width: 1.5; }
+.hx polygon { stroke: var(--surface); stroke-width: 0.8; }
+.hx polygon.on { stroke: var(--text); stroke-width: 1.5; }
+.hx-foot { padding: 4px 14px 8px; font: 600 var(--fs-sm) var(--font-body); min-height: 20px; }
+.hx-key { display: inline-flex; gap: 6px; align-items: center; }
+.hx-key i { display: inline-block; width: 11px; height: 11px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); margin-left: 8px; }
+.hx-key i:first-child { margin-left: 0; }

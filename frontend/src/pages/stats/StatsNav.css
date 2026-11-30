@@ -6,6 +6,7 @@
   --accent-blue: #c9a8ff;                 /* modeled numbers: lavender, apart from the red/blue shading */
   --good: #ec5a6b; --bad: #3b6fd8;        /* cell shading: red / pink good, blue bad (commissioner, 2026-10-16) — same as the shot charts */
   --diet-three: #5fc7d1;                  /* shot-diet bar: threes */
+  --hex-mid: #a9a397;                     /* hex chart: even with the league (the old charts' warm gray, dimmed for dark) */
   --type-meta: 500 14px/1.4 var(--font-body);
   --type-label: 700 12px/1.25 var(--font-body);
   --ls-label: 0.03em;

@@ -24,8 +24,10 @@ const COLS = [
   { key: "diet", label: "Shot diet", left: true, nosort: true },
   { key: "exp_pps", label: "Exp pts/shot", pct: "pct_exp" },
   { key: "pps", label: "Pts/shot", pct: "pct_pps" },
-  { key: "added75", label: "Added /75", pct: "pct_added75", big: true },
-  { key: "added", label: "Added" },
+  { key: "added75", label: "Over exp /75", pct: "pct_added75", big: true },
+  { key: "lg75", label: "Over avg /75", pct: "pct_lg75" },
+  { key: "rep75", label: "Over repl /75", pct: "pct_rep75" },
+  { key: "added", label: "Over exp" },
 ];
 const DIET = ["rim", "short 3–8", "mid 8–16", "long two", "three"];
 
@@ -52,7 +54,8 @@ function Cell({ col, r, shades }) {
     return <td className="l"><span className="sh-diet" title={title}>{r.diet.map((w, i) => <i key={i} className={`d${i}`} style={{ width: `${100 * w}%` }} />)}</span></td>;
   }
   const v = r[col.key];
-  const text = col.key === "added" ? signed(v, 0) : col.key === "added75" ? signed(v, 2) : v.toFixed(2);
+  if (v == null) return <td>—</td>;
+  const text = col.key === "added" ? signed(v, 0) : ["added75", "lg75", "rep75"].includes(col.key) ? signed(v, 2) : v.toFixed(2);
   const sh = shades?.[col.key]?.(v);
   return (
     <td className={`${col.big ? "big " : ""}${col.key === "exp_pps" ? "exp " : ""}${sh ? "shaded" : ""}`} style={sh}>
@@ -66,9 +69,58 @@ function ordinal(n) {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-function ChartImg({ src, alt }) {
-  const [missing, setMissing] = useState(false);
-  return missing ? <div className="sh-panel-empty">No chart yet.</div> : <img src={src} alt={alt} onError={() => setMissing(true)} />;
+// hex chart (2026-11-29, commissioner): dark tiles in the shot charts' colors — pink above the league's points per shot
+// from that spot, blue below, gray even (his points per shot pulled toward the league's by n / (n + 6), as the old charts).
+// Hex AREA = his shots there per 75 possessions, full size at one global cap (meta.hex.cap) so the rim is usually full and
+// other spots can still be big; hexes under the floor (meta.hex.min) aren't in the data. Basket at the bottom.
+const SQ3 = Math.sqrt(3);
+const COURT_X0 = -250, COURT_Y1 = 418, COURT_W = 500, COURT_H = 470;
+const cy_ = y => COURT_Y1 - y;    // legacy y (up court) → svg y (down), basket at the bottom
+function Court() {
+  const x3 = 220, y3 = Math.sqrt(237.5 ** 2 - 220 ** 2);
+  const P = (x, y) => `${x} ${cy_(y)}`;
+  return (
+    <g className="hx-court">
+      <rect x={-250} y={0} width={500} height={COURT_H} />
+      <rect x={-80} y={cy_(138)} width={160} height={190} />
+      <path d={`M ${P(-60, 138)} A 60 60 0 0 1 ${P(60, 138)}`} />
+      <path d={`M ${P(-40, 0)} A 40 40 0 0 1 ${P(40, 0)}`} />
+      <line x1={-40} x2={-40} y1={cy_(0)} y2={cy_(-12.5)} /><line x1={40} x2={40} y1={cy_(0)} y2={cy_(-12.5)} />
+      <line x1={-30} x2={30} y1={cy_(-12.5)} y2={cy_(-12.5)} />
+      <circle cx={0} cy={cy_(0)} r={7.5} />
+      <line x1={-x3} x2={-x3} y1={cy_(-52)} y2={cy_(y3)} /><line x1={x3} x2={x3} y1={cy_(-52)} y2={cy_(y3)} />
+      <path d={`M ${P(-x3, y3)} A 237.5 237.5 0 0 1 ${P(x3, y3)}`} />
+      <path d={`M ${P(-60, 418)} A 60 60 0 0 0 ${P(60, 418)}`} />
+    </g>
+  );
+}
+function hexColor(d) {
+  const t = Math.max(-1, Math.min(1, d / 0.3)), p = Math.round(100 * Math.abs(t) ** 0.8);
+  return `color-mix(in srgb, var(${t >= 0 ? "--good" : "--bad"}) ${p}%, var(--hex-mid))`;
+}
+function HexChart({ r, hex }) {
+  const [tip, setTip] = useState(null);
+  if (!hex || !r.hex?.length) return <div className="sh-panel-empty">No chart yet.</div>;
+  const R = hex.r, corner = [...Array(6)].map((_, k) => [Math.cos((60 * k - 30) * Math.PI / 180), Math.sin((60 * k - 30) * Math.PI / 180)]);
+  const cells = r.hex.map(([q, rr, n, pts]) => {
+    const f = 75 * n / r.poss, lg = hex.league[`${q},${rr}`] ?? pts / n;
+    const d = (pts / n - lg) * n / (n + 6);
+    const s = 0.92 * R * Math.sqrt(Math.min(f, hex.cap) / hex.cap);
+    const cx = R * SQ3 * (q + rr / 2), cy = cy_(R * 1.5 * rr);
+    return { key: `${q},${rr}`, cx, cy, n, pts, lg, f, fill: hexColor(d), pts6: corner.map(([a, b]) => `${(cx + s * a).toFixed(1)},${(cy + s * b).toFixed(1)}`).join(" ") };
+  });
+  return (
+    <div className="hx">
+      <svg viewBox={`${COURT_X0} -6 ${COURT_W} ${COURT_H + 12}`} onMouseLeave={() => setTip(null)}>
+        <Court />
+        {cells.map(c => <polygon key={c.key} points={c.pts6} style={{ fill: c.fill }} className={tip?.key === c.key ? "on" : ""} onMouseEnter={() => setTip(c)} />)}
+      </svg>
+      <div className="hx-foot">
+        {tip ? <span>{tip.n} shot{tip.n === 1 ? "" : "s"} · {(tip.pts / tip.n).toFixed(2)} pts/shot · league {tip.lg.toFixed(2)} · {tip.f.toFixed(2)} per 75</span>
+          : <span className="hx-key"><i style={{ background: hexColor(-0.3) }} />below league<i style={{ background: "var(--hex-mid)" }} />even<i style={{ background: hexColor(0.3) }} />above</span>}
+      </div>
+    </div>
+  );
 }
 
 // the shot line (2026-10-24): points per shot by distance — his actual and what the league expects from those same
@@ -148,22 +200,22 @@ function FgLine({ fg }) {
   );
 }
 
-function ChartPanel({ r, season }) {
+function ChartPanel({ r, hex }) {
   if (!r) return <aside className="sh-panel"><div className="sh-panel-empty">Click a player.</div></aside>;
-  const src = `${API}/nba/stats/shot-chart/${season}/${r.pid}`;
   return (
     <aside className="sh-panel">
       <div className="sh-panel-head">
         <div className="sh-panel-name"><b>{r.name}</b><span className="sh-panel-team">{r.team}</span></div>
         <div className="sh-panel-nums">
-          <div><b className={r.added75 < 0 ? "neg" : ""}>{signed(r.added75, 2)}</b><span>added /75</span></div>
-          <div><b className={r.added < 0 ? "neg" : ""}>{signed(r.added, 0)}</b><span>added</span></div>
+          <div><b className={r.added75 < 0 ? "neg" : ""}>{signed(r.added75, 2)}</b><span>over exp /75</span></div>
+          <div><b className={r.lg75 < 0 ? "neg" : ""}>{r.lg75 == null ? "—" : signed(r.lg75, 2)}</b><span>over avg /75</span></div>
+          <div><b className={r.rep75 < 0 ? "neg" : ""}>{r.rep75 == null ? "—" : signed(r.rep75, 2)}</b><span>over repl /75</span></div>
           <div><b>{r.pps.toFixed(2)}</b><span>pts/shot <i>{ordinal(r.pct_pps)}</i></span></div>
           <div><b>{r.exp_pps.toFixed(2)}</b><span>expected <i>{ordinal(r.pct_exp)}</i></span></div>
           <div><b>{r.fga75.toFixed(1)}</b><span>FGA /75</span></div>
         </div>
       </div>
-      <div className="sh-chart"><ChartImg key={r.pid} src={src} alt={`${r.name} shot chart`} /></div>
+      <div className="sh-chart"><HexChart key={r.pid} r={r} hex={hex} /></div>
       {r.fg ? <FgLine fg={r.fg} /> : <ShotLine dist={r.dist} />}
     </aside>
   );
@@ -179,7 +231,6 @@ export default function Shooting() {
   const [page, setPage] = useState(0);
   const [minShots, setMinShots] = useState(0);
   const PAGE = 25;
-  const season = data?.meta?.season || "2025-26";
 
   const league = useLeague();
   useEffect(() => {
@@ -192,7 +243,7 @@ export default function Shooting() {
     list.sort((a, b) => (typeof a[k] === "string" ? a[k].localeCompare(b[k]) : (a[k] ?? -1e9) - (b[k] ?? -1e9)) * d);
     return list;
   }, [data, sort, end, query, team, minShots]);
-  const shades = useMemo(() => ({ added75: makeShade((data?.players || []).map(p => p.added75)), added: makeShade((data?.players || []).map(p => p.added)) }), [data]);
+  const shades = useMemo(() => Object.fromEntries(["added75", "lg75", "rep75", "added"].map(k => [k, makeShade((data?.players || []).map(p => p[k]))])), [data]);
   const teams = useMemo(() => [...new Set((data?.players || []).flatMap(p => (p.team || "").split("/")))].filter(Boolean).sort(), [data]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const pg = Math.min(page, pages - 1);
@@ -248,7 +299,7 @@ export default function Shooting() {
             )}
             <Pager page={pg} pages={pages} total={rows.length} size={PAGE} setPage={setPage} />
           </section>
-          <ChartPanel r={current} season={league === "wnba" ? `wnba-${season}` : season} />
+          <ChartPanel r={current} hex={data?.meta?.hex} />
           </div>
         )}
       </div>
