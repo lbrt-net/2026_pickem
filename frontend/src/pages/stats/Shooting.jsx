@@ -103,8 +103,8 @@ function Court() {
   );
 }
 function hexColor(d) {
-  const t = Math.max(-1, Math.min(1, d / 0.2)), p = Math.round(100 * Math.abs(t) ** 0.8);
-  return `color-mix(in srgb, var(${t >= 0 ? "--good" : "--bad"}) ${p}%, var(--hex-mid))`;
+  const t = Math.max(-1, Math.min(1, d / 0.2)), p = Math.round(100 * Math.abs(t) ** 0.6);
+  return `color-mix(in srgb, var(${t >= 0 ? "--hex-hot" : "--hex-cold"}) ${p}%, var(--hex-mid))`;
 }
 function HexChart({ r, hex }) {
   const [tip, setTip] = useState(null);
