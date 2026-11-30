@@ -455,3 +455,16 @@ Winner (best on the fit seasons, holds on both held-out ones): ~4–5% smaller m
 ~3 weeks (at Monday the window's 4th week is the empty current one) and drops the rest of the season. Grid: preseason
 worth 0–50 games, last 1–6 weeks, 0–100% on the prior; a 3-way tie near the top, so the exact numbers barely matter.
 Not on the site yet.
+
+### Univariate views, held-out '26 + '27 (2026-11-30)
+Best-game miss, current → new (all 10,104 player-weeks: 6.94 → 6.63). Tier = preseason rank that season; minutes =
+his season-to-date MPG going into the week; archetypes = 7 clusters of per-36 profiles (PTS, REB, AST, STL, BLK, 3PM,
+FTA, TOV; player-seasons with 300+ min), named from their centers. New is better in **every** slice:
+- Tier: 1–25 9.77 → 9.65 (−1%), 26–100 7.88 → 7.59 (−4%), 101–150 7.17 → 6.88 (−4%), 151+ 6.42 → 6.09 (−5%).
+- Position: G −4%, F −4%, C −5%. Position × tier: every one of the 12 cells better (−1% to −6%; smallest = top 25).
+- Minutes: 32+ −1.5%, 24–32 −4%, under 24 −6% (and its −0.8 lean shrinks to −0.2).
+- Archetype: star creator −2%, scorer −3%, steals specialist −3%, low-usage role −4%, 3-pt shooter −4%,
+  playmaker −5%, rim big −5%, under 300 min −8%.
+- Leans stay under ±0.35 in every slice except F top 25 (both formulas project ~1.25 too high).
+- Own weights per tier (fit '24+'25): top 25 → preseason worth 25 games, last 6 weeks, 80% prior; held out it gains
+  0.03 over the general formula. Not worth a second rule: one formula for everyone.
