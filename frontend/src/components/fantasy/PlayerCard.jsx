@@ -92,6 +92,59 @@ function SeasonMini({ page }) {
   );
 }
 
+// Games by fantasy week (2026-11-30, commissioner): in the header's empty space, one column per week of the league's
+// schedule (regular weeks, then the playoff rounds; a round in legs shares one label), his NBA team's games stacked in
+// it — played / missed / still to come. From the schedule and the player page's availability, nothing per season here.
+// room for 5 games a week (.pc-gbw-c height): the header never grows; a 6th would overflow, not hide
+const roundAbbr = name => (/quarter/i.test(name) ? "QF" : /semi/i.test(name) ? "SF" : /champ|final/i.test(name) ? "F" : name.charAt(0));
+const gbwSq = g => (g.p === 1 ? "on" : g.p === 0 ? "off" : "up");
+const gbwWhy = g => `${MD(g.d)} ${g.p === 0 ? `${g.o} · ${g.r && g.r !== "Did not play" ? g.r : "DNP"}` : `vs ${g.o}`}`;
+function GbwCols({ cs }) {
+  return (
+    <div className="pc-gbw-cols">
+      {cs.map(c => <span key={c.w.week} className="pc-gbw-c" title={c.tip}>{c.gs.map(g => <i key={g.d} className={gbwSq(g)} title={gbwWhy(g)} />)}</span>)}
+    </div>
+  );
+}
+function GamesByWeek({ hist, weeks, season }) {
+  const s = (hist || []).find(x => x.season === season);
+  if (!s || !weeks?.length) return null;
+  const done = s.done ?? s.games.length;
+  const col = w => {
+    const gs = s.games.filter(g => g.d >= w.start && g.d <= w.end);
+    const n = k => gs.filter(k).length, played = n(g => g.p === 1), missed = n(g => g.p === 0), left = gs.length - played - missed;
+    const tip = `${w.label || `Week ${w.week}`} · ${left === gs.length ? `${gs.length} ${gs.length === 1 ? "game" : "games"}`
+      : `${played} played${missed ? `, ${missed} missed` : ""}${left ? `, ${left} to come` : ""}`}`;
+    return { w, gs, tip };
+  };
+  const reg = weeks.filter(w => w.kind === "regular").map(col);
+  const po = weeks.filter(w => w.kind !== "regular").map(col);
+  // playoff rounds: consecutive weeks with the same label before " · " (Championship · Leg 1 / Leg 2) share one letter
+  const rounds = [];
+  for (const c of po) {
+    const name = (c.w.label || "").split(" · ")[0];
+    const last = rounds[rounds.length - 1];
+    if (last && last.name === name) last.n += 1; else rounds.push({ name, n: 1 });
+  }
+  return (
+    <div className="pc-gbw" aria-label={`Games played: ${done - s.missed} of ${done}`}>
+      <div className="pc-gbw-n"><span>Games</span><b>{done - s.missed}</b><small>of {done}</small></div>
+      <div className="pc-gbw-grid">
+        <div>
+          <GbwCols cs={reg} />
+          <div className="pc-gbw-cols lab"><em>WK</em>{reg.map((c, i) => <span key={c.w.week}>{i === 0 || i === reg.length - 1 ? c.w.week : ""}</span>)}</div>
+        </div>
+        {po.length > 0 && (
+          <div>
+            <GbwCols cs={po} />
+            <div className="pc-gbw-cols lab">{rounds.map((r, i) => <span key={i} className={r.n > 1 ? "leg" : ""} style={{ width: `calc(${r.n} * var(--gbw-sq) + ${r.n - 1} * var(--gbw-gap))` }}>{roundAbbr(r.name)}</span>)}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ScheduleStrip({ proj, weeks }) {
   if (!proj?.weeks?.length || !weeks?.length) return null;
   const today = new Date().toISOString().slice(0, 10);
@@ -289,6 +342,7 @@ export default function PlayerCardHost({ initialId = null }) {
             {/* opens in a new tab (2026-10-15): the page you were on — and this card — stay put */}
             {e && <Link className="pc-page" to={entityPath(e.id)} target="_blank" rel="noopener">{isTeam ? "Team page" : "Player page"} →</Link>}
           </div>
+          {e?.kind === "player" && page?.hist && <GamesByWeek hist={page.hist} weeks={settings?.weeks} season={leagueSeason} />}
           <div className="pc-acts">
             {actions && e ? actions(e) : e?.team_name ? <span className="pc-own">{e.team_name}{e.slot ? ` · ${e.slot}` : ""}</span> : null}
             <button type="button" className="pc-close" aria-label="Close" onClick={() => setId(null)}>✕</button>

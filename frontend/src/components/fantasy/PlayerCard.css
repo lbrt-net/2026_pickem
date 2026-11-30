@@ -99,3 +99,30 @@
 .pc-mini td { padding: 2px 0 2px 12px; text-align: right; }
 .pc-mini .l { padding-left: 0; text-align: left; font-weight: 600; }
 .pc-mini i { font-style: italic; }
+
+/* Games by fantasy week, in the header's empty space (2026-11-30): the count beside a column per week, 5 games tall at
+   most — fits inside the header's 100 px, so nothing below moves */
+.pc-gbw { --gbw-sq: 9px; --gbw-gap: 3px; margin-left: auto; display: flex; align-items: flex-end; gap: 14px; padding-bottom: 12px; }
+.pc-gbw + .pc-acts { margin-left: 0; }
+.pc-gbw-n { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding-bottom: 16px; }
+.pc-gbw-n span { font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
+.pc-gbw-n b { font: 800 26px/1 var(--font-display); }
+.pc-gbw-n small { font: 700 13px var(--font-display); }
+.pc-gbw-grid { display: flex; align-items: flex-start; gap: 9px; }
+.pc-gbw-cols { position: relative; display: flex; gap: var(--gbw-gap); }
+.pc-gbw-c { display: flex; flex-direction: column; gap: 2px; width: var(--gbw-sq); height: calc(5 * var(--gbw-sq) + 4 * 2px); }
+.pc-gbw-c i { display: block; width: var(--gbw-sq); height: var(--gbw-sq); flex: none; border-radius: 2px; }
+.pc-gbw-c i.on { background: var(--text); }
+.pc-gbw-c i.off { background: var(--accent-red); }
+.pc-gbw-c i.up { box-shadow: inset 0 0 0 1px var(--slot-empty-edge); }
+.pc-gbw-cols.lab { margin-top: 4px; font: 600 10px/12px var(--font-body); }
+.pc-gbw-cols.lab span { width: var(--gbw-sq); display: flex; justify-content: center; white-space: nowrap; }
+.pc-gbw-cols.lab span.leg { border-top: 1px solid var(--text); }
+.pc-gbw-cols.lab em { position: absolute; right: 100%; margin-right: 5px; font-style: normal; letter-spacing: .06em; }
+@media (max-width: 760px) {
+  .pc-head { flex-wrap: wrap; }
+  .pc-gbw { order: 3; margin-left: 0; width: 100%; padding-bottom: 10px; --gbw-sq: 8px; --gbw-gap: 2px; }
+  .pc-gbw ~ .pc-acts { position: absolute; top: 10px; right: 12px; padding-bottom: 0; }  /* the close button stays in its corner */
+}
+.pc-gbw-grid > div + div { --gbw-gap: 7px; } /* playoff rounds: room for QF / SF under one column each */
+@media (max-width: 760px) { .pc-gbw-grid > div + div { --gbw-gap: 6px; } }
