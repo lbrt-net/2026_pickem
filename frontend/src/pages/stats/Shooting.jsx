@@ -80,7 +80,8 @@ function ordinal(n) {
 // hex chart (2026-11-29, commissioner): dark tiles in the shot charts' colors — pink above the league's points per shot
 // from that spot, blue below, gray even (his points per shot pulled toward the league's by n / (n + 6), as the old charts).
 // Hex AREA = his shots there per 75 possessions, full size at one global cap (meta.hex.cap) so the rim is usually full and
-// other spots can still be big; hexes under the floor (meta.hex.min) aren't in the data. Basket at the bottom.
+// other spots can still be big; hexes under the floor (meta.hex.min) are a tiny uncolored tile down to meta.hex.faint,
+// and not in the data below that. Basket at the bottom.
 const SQ3 = Math.sqrt(3);
 const COURT_X0 = -250, COURT_Y1 = 418, COURT_W = 500, COURT_H = 470;
 const cy_ = y => COURT_Y1 - y;    // legacy y (up court) → svg y (down), basket at the bottom
@@ -115,9 +116,12 @@ function HexChart({ r, hex }) {
     // color: the smoothed, balanced value from the export (neighbors of the same type, credibility, totals kept); the
     // hover keeps his raw numbers
     const d = sm ?? (pts / n - lg) * n / (n + 6);
-    const s = 0.92 * R * Math.sqrt(Math.min(f, hex.cap) / hex.cap);
+    // under the floor (meta.hex.faint up to meta.hex.min, 2026-11-30): a tiny tile in the even color, just to say
+    // something is there
+    const faint = f < hex.min;
+    const s = faint ? 0.22 * R : 0.92 * R * Math.sqrt(Math.min(f, hex.cap) / hex.cap);
     const cx = R * SQ3 * (q + rr / 2), cy = cy_(R * 1.5 * rr);
-    return { key: `${q},${rr}`, cx, cy, n, pts, lg, f, fill: hexColor(d), pts6: corner.map(([a, b]) => `${(cx + s * a).toFixed(1)},${(cy + s * b).toFixed(1)}`).join(" ") };
+    return { key: `${q},${rr}`, cx, cy, n, pts, lg, f, fill: faint ? "var(--hex-mid)" : hexColor(d), pts6: corner.map(([a, b]) => `${(cx + s * a).toFixed(1)},${(cy + s * b).toFixed(1)}`).join(" ") };
   });
   return (
     <div className="hx">
