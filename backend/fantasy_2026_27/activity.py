@@ -176,6 +176,45 @@ def warm() -> None:
         conn.close()
 
 
+def _stats(cur, scenario: str, entries: list, weeks: list, period_of: dict) -> None:
+    """Each player / NBA team on a move (commissioner, 2026-11-30): "games" = his NBA team's games in the week the move
+    counts for (a playoff round in legs: all of its weeks), "max" = his season MAX so far (board.actual: average weekly
+    best). In place."""
+    from .board import actual
+    lg = league(cur, scenario)
+    season_max = {eid: r.get("max") for eid, r in actual(cur, scenario, "season")["players"].items()}
+    spans = {}
+    for w in weeks:
+        p = period_of.get(w["week"], w["week"])
+        lo, hi = spans.get(p, (w["start"], w["end"]))
+        spans[p] = (min(lo, w["start"]), max(hi, w["end"]))
+    need = {}
+    for e in entries:
+        if e.get("kind") != "moves" or e.get("week") not in spans:
+            continue
+        for p in e["adds"] + e["drops"]:
+            t = p.get("nba_team") or (p["id"] if p.get("kind") == "nba_team" else None)
+            if t:
+                need.setdefault(e["week"], set()).add(t)
+    games = {}
+    for wk, teams in need.items():
+        lo, hi = spans[wk]
+        cur.execute("""SELECT t, count(*) AS n FROM (SELECT home_team AS t FROM nba_games WHERE season = %s AND game_type = 'regular'
+                         AND missing_since IS NULL AND game_date BETWEEN %s AND %s
+                       UNION ALL SELECT away_team FROM nba_games WHERE season = %s AND game_type = 'regular'
+                         AND missing_since IS NULL AND game_date BETWEEN %s AND %s) x WHERE t = ANY(%s) GROUP BY t""",
+                    (lg["season"], lo, hi, lg["season"], lo, hi, list(teams)))
+        for r in cur.fetchall():
+            games[(wk, r["t"])] = r["n"]
+    for e in entries:
+        if e.get("kind") != "moves":
+            continue
+        for p in e["adds"] + e["drops"]:
+            t = p.get("nba_team") or (p["id"] if p.get("kind") == "nba_team" else None)
+            p["games"] = games.get((e.get("week"), t), 0) if t and e.get("week") in spans else None
+            p["max"] = season_max.get(p["id"])
+
+
 def activity(cur, scenario: str) -> dict:
     lg = league(cur, scenario)
     weeks = weeks_for_league(cur, lg)
@@ -279,6 +318,7 @@ def activity(cur, scenario: str) -> dict:
     shown = sorted(entries, key=lambda e: (e["_score"], e["at"]), reverse=True)[:TOP]
     for e in shown:
         e.pop("_score", None)
+    _stats(cur, scenario, shown, weeks, period_of)
     return {"as_of": today.isoformat(), "current_week": next((w["week"] for w in weeks if w["start"] <= today <= w["end"]), None),
             "entries": shown}
 

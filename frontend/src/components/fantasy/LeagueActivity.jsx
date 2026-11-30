@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import TeamIcon from "./TeamIcon";
-import { NbaTeamSquare, PositionBadge } from "./RosterBits";
+import { Headshot, NbaTeamSquare } from "./RosterBits";
 import { EntityLink, TeamLink } from "./links";
 import { ctMonthDay, ctWeekday, entityShort } from "./format";
 import { base, useFantasyApi } from "./data";
@@ -16,18 +16,26 @@ const day = ctWeekday;
 const md = ctMonthDay;
 const short = entityShort;
 
-function Square({ e }) {
-  return e.kind === "nba_team" ? <NbaTeamSquare tricode={e.id} size={18} /> : <PositionBadge entry={e} size={18} />;
+// players: a headshot (2026-11-30, commissioner); NBA teams: their logo square
+function Pic({ e }) {
+  return e.kind === "nba_team" ? <span className="la-pic"><NbaTeamSquare tricode={e.id} size={20} /></span>
+    : <span className="la-pic"><Headshot playerId={e.id} tricode={e.nba_team} width={30} height={22} /></span>;
 }
 
+// each line ends with his games in the week the move counts for and his season MAX (2026-11-30), under one header
+const f1 = v => (v == null ? "—" : Number(v).toFixed(1));
 function Move({ e, sign, via }) {
   return (
     <span className="la-mv">
       <i className={`la-sign ${sign === "+" ? "add" : "drop"}`} aria-label={sign === "+" ? "added" : "dropped"}>{sign === "+" ? "+" : "−"}</i>
-      <Square e={e} />
-      <EntityLink id={e.id} name={short(e)} style={{ color: "inherit", textDecoration: "none" }} />
-      {via === "waivers" && <small className="la-via">via waivers</small>}
-      {via === "trade" && <small className="la-via">via trade</small>}
+      <Pic e={e} />
+      <span className="la-nm">
+        <EntityLink id={e.id} name={short(e)} style={{ color: "inherit", textDecoration: "none" }} />
+        {via === "waivers" && <small className="la-via">via waivers</small>}
+        {via === "trade" && <small className="la-via">via trade</small>}
+      </span>
+      <span className="la-n">{e.games ?? "—"}</span>
+      <span className="la-n">{f1(e.max)}</span>
     </span>
   );
 }
@@ -110,6 +118,10 @@ export default function LeagueActivity({ teams, preDraft }) {
       <div className="hm-head"><span className="hm-tick" aria-hidden="true" />League activity<Link className="hm-head-aside" to={`${base()}/transactions`}>Transactions →</Link></div>
       {preDraft && <p className="hm-empty">League activity — draft picks, adds and drops — will show here after the draft.</p>}
       {data === undefined && !preDraft && <p className="la-msg">Loading…</p>}
+      {!preDraft && shown.some(e => e.kind === "moves") && (
+        <div className="la-ev la-cols" aria-hidden="true"><span /><span /><span className="la-mv"><span /><span /><span className="la-nm" />
+          <span className="la-n" title="His NBA team's games in the week the move counts for">Gms</span><span className="la-n" title="Season MAX: his average weekly best so far">Max</span></span><span /></div>
+      )}
       {/* the same moves, invisible, most important first — only to measure each one's height */}
       <div ref={measureRef} className="la-measure" aria-hidden="true">{entries.map(render)}</div>
       {shown.map(render)}

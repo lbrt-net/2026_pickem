@@ -25,3 +25,17 @@
 /* moves running past the bottom fade out into the box (2026-10-24) */
 .la.over::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--surface)); border-radius: 0 0 12px 12px; }
+
+/* 2026-11-30: headshots, and two numbers at the end of each line (games in the move's week, season MAX) under one
+   header row; the "when" column is a fixed width so the numbers line up from entry to entry */
+.la-ev { grid-template-columns: 22px 96px minmax(0, 1fr) 46px; }
+.la-mv { display: grid; grid-template-columns: 16px 30px minmax(0, 1fr) 28px 40px; gap: 6px; width: 100%; }
+.la-pic { display: inline-flex; align-items: flex-end; justify-content: center; width: 30px; height: 22px; overflow: hidden; }
+.la-nm { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.la-n { text-align: right; font: 500 13px var(--font-body); font-variant-numeric: tabular-nums; }
+.la-when { text-align: right; }
+.la-cols { padding-top: 6px; padding-bottom: 2px; border-top: 0; }
+.la-cols .la-n { font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
+.la-cols + .la-ev { border-top: 0; }
+.la-by + .la-price { margin-left: 0; }
+.la-ev.draft .la-mv { grid-template-columns: auto auto; justify-content: start; }
