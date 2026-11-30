@@ -318,8 +318,10 @@ season + 0.2558 × clutch PTS/G over the 3 seasons before (under 3 games = the 3
 NBA teams: the same blend, no clutch. His swing, the opponent factors, best-of-the-week and chance of playing are
 unchanged. Why: backtest '24–'27 (PROJECTIONS.md "Weekly blend backtest"): best-game miss 6.94 → 6.60 on the held-out
 seasons, better in every tier / position / minutes / archetype view, no lean. Used by the week total, the number under
-each game, the projection check and the recap's frozen week (`projections.blend_v2`). Not yet: the player page header
-and the transaction log's values still use 25/75. *Protected by:* `tests/integration/test_week_projection.py::test_v2_from_week_7_finished_weeks_and_clutch_split_out`, `::test_v2_rule`.
+each game, the projection check and the recap's frozen week (`projections.blend_v2`). Same day: the player page header (weight on
+his own numbers = 30% if he played in the last 4 finished weeks + 70% × games ÷ (10 + games)) and the transaction log's
+values (weekly units: prior = 3 weeks of PROJ MAX + his weekly bests, 70/30 with the last 4 finished weeks through the
+move's week; moves in Weeks 1–6 keep 25/75; clutch stays in both, their numbers can't be split) switched too. *Protected by:* `tests/integration/test_week_projection.py::test_v2_from_week_7_finished_weeks_and_clutch_split_out`, `::test_v2_rule`.
 
 **2026-10-20 · Set in stone: projections blend the preseason with his last 4 weeks** (replaces the 2026-10-18 games-
 played rule, 1/14 a game, and the calendar rule before it). Once he's played at least 4 games in the last 4 weeks (this
