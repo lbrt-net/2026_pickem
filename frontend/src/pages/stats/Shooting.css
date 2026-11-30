@@ -98,3 +98,6 @@
 .hx-key { display: inline-flex; gap: 6px; align-items: center; }
 .hx-key i { display: inline-block; width: 11px; height: 11px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); margin-left: 8px; }
 .hx-key i:first-child { margin-left: 0; }
+/* two-row header (2026-11-29): "points over" groups — per 75, then the stretch's total */
+.sh-table th.grp { text-align: center; cursor: default; border-bottom: 1px solid var(--border); }
+.sh-table th.gs, .sh-table th.grp + th.grp { box-shadow: inset 1px 0 0 var(--border); }

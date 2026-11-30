@@ -24,10 +24,14 @@ const COLS = [
   { key: "diet", label: "Shot diet", left: true, nosort: true },
   { key: "exp_pps", label: "Exp pts/shot", pct: "pct_exp" },
   { key: "pps", label: "Pts/shot", pct: "pct_pps" },
-  { key: "added75", label: "Over exp /75", pct: "pct_added75", big: true },
-  { key: "lg75", label: "Over avg /75", pct: "pct_lg75" },
-  { key: "rep75", label: "Over repl /75", pct: "pct_rep75" },
-  { key: "added", label: "Over exp" },
+  // points over three yardsticks — what his shots should yield (difficulty), the league's average shot, a replacement
+  // player's average shot — per 75 possessions, then in total over the stretch shown (season or last 28 days)
+  { key: "added75", label: "Exp", group: "p75", pct: "pct_added75", big: true },
+  { key: "lg75", label: "Avg", group: "p75", pct: "pct_lg75" },
+  { key: "rep75", label: "Repl", group: "p75", pct: "pct_rep75" },
+  { key: "added", label: "Exp", group: "tot" },
+  { key: "lg_added", label: "Avg", group: "tot" },
+  { key: "rep_added", label: "Repl", group: "tot" },
 ];
 const DIET = ["rim", "short 3–8", "mid 8–16", "long two", "three"];
 
@@ -55,7 +59,7 @@ function Cell({ col, r, shades }) {
   }
   const v = r[col.key];
   if (v == null) return <td>—</td>;
-  const text = col.key === "added" ? signed(v, 0) : ["added75", "lg75", "rep75"].includes(col.key) ? signed(v, 2) : v.toFixed(2);
+  const text = ["added", "lg_added", "rep_added"].includes(col.key) ? signed(v, 0) : ["added75", "lg75", "rep75"].includes(col.key) ? signed(v, 2) : v.toFixed(2);
   const sh = shades?.[col.key]?.(v);
   return (
     <td className={`${col.big ? "big " : ""}${col.key === "exp_pps" ? "exp " : ""}${sh ? "shaded" : ""}`} style={sh}>
@@ -250,7 +254,7 @@ export default function Shooting() {
     list.sort((a, b) => (typeof a[k] === "string" ? a[k].localeCompare(b[k]) : (a[k] ?? -1e9) - (b[k] ?? -1e9)) * d);
     return list;
   }, [all, sort, end, query, team, minShots]);
-  const shades = useMemo(() => Object.fromEntries(["added75", "lg75", "rep75", "added"].map(k => [k, makeShade(all.map(p => p[k]))])), [all]);
+  const shades = useMemo(() => Object.fromEntries(["added75", "lg75", "rep75", "added", "lg_added", "rep_added"].map(k => [k, makeShade(all.map(p => p[k]))])), [all]);
   const teams = useMemo(() => [...new Set(all.flatMap(p => (p.team || "").split("/")))].filter(Boolean).sort(), [all]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const pg = Math.min(page, pages - 1);
@@ -290,8 +294,15 @@ export default function Shooting() {
               <table className="sh-table">
                 <thead>
                   <tr>
-                    <th className="l">#</th>
-                    {COLS.map(c => <th key={c.key} className={`${c.left ? "l" : ""}${sort.key === c.key ? " on" : ""}`} onClick={() => clickHeader(c)}
+                    <th className="l" rowSpan={2}>#</th>
+                    {COLS.map((c, i) => c.group ? (COLS[i - 1]?.group !== c.group &&
+                      <th key={c.group} colSpan={COLS.filter(x => x.group === c.group).length} className="grp">
+                        {c.group === "p75" ? "Over · per 75" : `Over · ${span === "recent" && recent ? `${recent.days} days` : "season"}`}</th>)
+                      : <th key={c.key} rowSpan={2} className={`${c.left ? "l" : ""}${sort.key === c.key ? " on" : ""}`} onClick={() => clickHeader(c)}
+                        aria-sort={sort.key === c.key ? (sort.dir * (end === "best" ? 1 : -1) > 0 ? "ascending" : "descending") : undefined}>{c.label}</th>)}
+                  </tr>
+                  <tr>
+                    {COLS.filter(c => c.group).map((c, i, g) => <th key={c.key} className={`${sort.key === c.key ? "on" : ""}${g[i - 1] && g[i - 1].group !== c.group ? " gs" : ""}`} onClick={() => clickHeader(c)}
                       aria-sort={sort.key === c.key ? (sort.dir * (end === "best" ? 1 : -1) > 0 ? "ascending" : "descending") : undefined}>{c.label}</th>)}
                   </tr>
                 </thead>
