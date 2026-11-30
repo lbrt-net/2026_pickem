@@ -102,3 +102,6 @@
   clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
   font-weight: 700;
 }
+
+/* a count of things waiting on you (Trades, 2026-11-29): a red bubble after the label */
+.side-nav-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 8px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--accent-red); color: var(--text); font: 800 11px var(--font-body); font-variant-numeric: tabular-nums; }

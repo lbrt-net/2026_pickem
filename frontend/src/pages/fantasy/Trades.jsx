@@ -152,7 +152,7 @@ export default function Trades() {
     setMsg({ text: `Countering ${t.from.name}. Change the deal, then send it back.` });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const act = async (t, action, body) => { if (await post(`trades/${t.id}/${action}`, body)) setVersion(v => v + 1); };
+  const act = async (t, action, body) => { if (await post(`trades/${t.id}/${action}`, body)) { setVersion(v => v + 1); window.dispatchEvent(new Event("trades-changed")); } };
 
   const trades = list?.trades || [];
   const incoming = trades.filter(t => t.status === "proposed" && mine && t.to?.id === mine.id);

@@ -428,7 +428,7 @@ export default function Players() {
             <input className="dr-search" placeholder="Search players and teams" value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} />
           </div>
           <div className="pl-tools">
-            <Seg options={myTeam ? [...WHO.slice(0, 1), ["mine", "My team + FA"], ...WHO.slice(1)] : WHO} value={who} onChange={k => { setWho(k); setPage(0); }} />
+            <Seg options={[...WHO.slice(0, 1), ["mine", "My team + FA"], ...WHO.slice(1)]} value={who} onChange={k => { setWho(k); setPage(0); }} />
           </div>
           <div className="pl-tools pl-tools2">
             <Seg options={HEALTH_OPTS} value={health} onChange={k => { setHealth(k); setPage(0); }} />
