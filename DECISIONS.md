@@ -308,6 +308,16 @@ first). Study: PROJECTIONS.md "Free-agent study".
 
 ## Weekly projections
 
+**2026-11-30 · Chance of playing 1+ game this week: fitted on what happened** (commissioner: "if we're underhitting").
+Saved Weeks 1–6: said 30–70% played 11–39%; said 98%+ missed the whole week 1 in 11 — games were treated as
+independent coin flips. Now the week's 1+ chance = a logistic fit on '24–'26 box scores of every pool player-week (his
+share of his team's last 20 games, the run of games he's missed going in, his games this week; `lineup.week_play_chance`,
+coefficients in `PLAY_FIT`); each game keeps its own chance, and the week is set to that number — lower = a whole-week-
+out chance (mixed into the weekly number at his floor), higher = each game's chance raised alike. On the injury report
+with no real miss yet, the report math stands (its saved numbers were on target: said 80–95%, played ~85%). Check on
+'27 (never fit): every band within ~5 points (said 97% → played 98%, 60% → 58%, 40% → 33%). From Week 7 on.
+*Protected by:* `test_week_projection.py::test_week_play_chance_from_box_scores`, `::test_on_the_injury_report_is_never_a_sure_thing`.
+
 **2026-11-30 · From Week 7 on: prior + last 4 finished weeks, clutch split out** (commissioner; replaces the 25/75 rule
 below for Week 7 and later — Weeks 1–6 and everything already saved, Week 7's frozen recap copy and projection-check
 row included, stay as they were; preseason projections themselves unchanged). A week is finished at Monday 12:00 am;

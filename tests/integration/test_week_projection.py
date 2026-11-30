@@ -71,6 +71,7 @@ def test_week_is_chance_of_k_games_times_best_of_k():
 
 
 def test_healthy_player_never_loses_a_whole_week_at_random(league):
+    """_chances alone (each game's chance); the whole-week chance comes after, from week_play_chance (2026-11-30)."""
     from backend.fantasy_2026_27 import lineup as lu
     cur = league.cur
     e = {"id": "pa1", "kind": "player", "nba_team": "AAA"}
@@ -93,7 +94,8 @@ def test_on_the_injury_report_is_never_a_sure_thing(league):
     assert qs[0] < 0.55 and qs[1:] == [0.96, 0.96]
     p = lu._play_prob(cur, e, "2025-26", date(2025, 10, 20), True, 2, False, av, {"status": "Day-To-Day"})
     assert 0.9 < p < 0.99                                    # not a sure thing, not a coin flip either
-    assert lu._play_prob(cur, e, "2025-26", date(2025, 10, 20), True, 3, False, av) > 0.99   # healthy unchanged
+    # healthy: 2026-11-30, never a sure thing either — his week's 1+ chance is the fitted week_play_chance (~97.5%)
+    assert abs(lu._play_prob(cur, e, "2025-26", date(2025, 10, 20), True, 3, False, av) - lu.week_play_chance(0.96, 0, 3)) < 0.01   # (less a game cut short)
 
 
 def test_one_missed_game_costs_about_one_game_of_max():
@@ -179,3 +181,15 @@ def test_v2_rule():
     prior = (10 * pre_nc + 400) / 30
     assert abs(projections.blend_v2(25, inp, rules, 0.4) - (0.7 * prior + 0.3 * 30 + projections.clutch_fp(rules, c))) < 1e-9
     assert projections.blend_v2(25, None, rules, None) == 25                       # an NBA team, no games: preseason
+
+
+def test_week_play_chance_from_box_scores():
+    """2026-11-30: 1+ game this week, fitted on '24–'26 (said 30–70% had played 11–39%, said 98%+ missed 1 week in 11):
+    a regular is ~97–98%, not 100%; a deep-bench player who played his last game still usually plays; every missed game
+    in a row lowers it; more games raise it."""
+    from backend.fantasy_2026_27 import lineup as lu
+    assert 0.96 < lu.week_play_chance(0.96, 0, 3) < 0.99
+    assert lu.week_play_chance(0.2, 0, 3) > 0.8
+    chances = [lu.week_play_chance(0.9, s, 3) for s in range(0, 7)]
+    assert chances == sorted(chances, reverse=True) and chances[6] < 0.35
+    assert lu.week_play_chance(0.9, 1, 4) > lu.week_play_chance(0.9, 1, 2)

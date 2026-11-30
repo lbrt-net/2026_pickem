@@ -269,6 +269,48 @@ MISS_STREAK = {0: 0.879, 1: 0.481, 2: 0.359, 3: 0.312, 4: 0.271, 5: 0.230, 6: 0.
 # game: × 0.63 / 0.70 / 0.72.
 SHORT_MIN = 0.4
 SHORT_SHARE = 0.020
+# Chance he plays 1+ game this week (2026-11-30, commissioner: "%  chance of playing" missed both ways — said 30–70%
+# played 11–39%, said 98%+ missed whole weeks 1 in 11). Games aren't independent coin flips: a logistic fit on
+# '24–'26 box scores of every pool player-week (scripts/projection_study/weekly_blend/play*.py; '27 check calibrated
+# within ~5 points in every band): logit = 2.4036 + 0.1874 × logit(q) + 0.337 × (k − 3, capped ±2)
+# + streak step (1: −1.4431, 2: −1.9629, 3: −2.3922, 4: −2.5716, 5: −2.8484, 6+: −3.4509) + 0.2509 × logit(q) when
+# he played his team's last game. q = share of his team's last 20 games he played, streak = the run _start gives
+# (injury report included), k = his games this week. Each game keeps its own chance; the week's 1+ chance is set to
+# this: lower = a whole-week-out chance, higher = each game's chance raised alike. On the injury report with no real
+# miss yet, the report math stands (its saved '27 numbers were on target).
+PLAY_FIT = (2.4036, 0.1874, 0.337, (-1.4431, -1.9629, -2.3922, -2.5716, -2.8484, -3.4509), 0.2509)
+
+
+def week_play_chance(q: float, streak: int, k: int) -> float:
+    import math
+    a, b_q, b_k, steps, b_q0 = PLAY_FIT
+    qc = min(0.97, max(0.03, q))
+    lq = math.log(qc / (1 - qc))
+    x = a + b_q * lq + b_k * max(-2, min(2, k - 3)) + (steps[min(streak, 6) - 1] if streak > 0 else b_q0 * lq)
+    return 1 / (1 + math.exp(-x))
+
+
+def _week_out(cur, e: dict, season: str, today, qs: list[float], avail: dict | None, hurt: dict | None, out_now: int) -> tuple[float, list[float]]:
+    """(chance he's out the whole week, each game's chance) so his 1+ chance matches week_play_chance."""
+    if e["kind"] == "nba_team" or not qs:
+        return 0.0, qs
+    if hurt and _miss_streak(cur, e, season, today) == 0:
+        return 0.0, qs  # on the report without a real miss yet: the report math stands (said 80–95%, played ~85%)
+    q, streak, _ = _start(cur, e, season, today, avail, hurt, out_now)
+    target = week_play_chance(q, streak, len(qs))
+    none = 1.0
+    for x in qs:
+        none *= 1 - x
+    ind = 1 - none
+    if ind <= 0:
+        return 0.0, qs
+    if target < ind:
+        return 1 - target / ind, qs
+    if target > ind and none > 0:
+        import math
+        a_ = math.log(1 - target) / math.log(none)
+        return 0.0, [1 - (1 - x) ** a_ for x in qs]
+    return 0.0, qs
 AFTER_SHORT = (0.63, 0.70, 0.72)
 
 
@@ -483,12 +525,14 @@ def _streak_week(level: float, cv: float, factors: list[float], floor: float | N
 
 
 def _healthy(cur, e: dict, season: str, today, k: int, avail: dict | None, hurt: dict | None = None,
-             out_now: int = 0, recent: dict | None = None) -> tuple[float, list[float]]:
+             out_now: int = 0, recent: dict | None = None, split: bool = False):
     """_chances, then games cut short (2026-10-26): (chance of 1+ healthy game, each game's chance of a healthy one).
     Coming off a short game: each next game at the lower of the miss-streak / injury report chance and AFTER_SHORT."""
     zero, qs = _chances(cur, e, season, today, k, avail, hurt, out_now)
     if e["kind"] == "nba_team":
         return 1.0 if k else 0.0, qs
+    z_, qs = _week_out(cur, e, season, today, qs, avail, hurt, out_now)
+    zero = 1 - (1 - zero) * (1 - z_)
     usual = usual_minutes(cur, e["id"], season)
     share = SHORT_SHARE if usual is not None and usual >= 20 else 0.0  # cut short: 20+ minute players only
     since = _since_short(cur, e, season, today, recent)
@@ -497,6 +541,8 @@ def _healthy(cur, e: dict, season: str, today, k: int, avail: dict | None, hurt:
         p, marg = healthy_chances(qs, 0, share)
     else:
         p, marg = healthy_chances(qs, since, share)
+    if split:  # (chance of a whole week out, each game's chance when he isn't) — for week_dist's mixture
+        return zero, marg
     return (1 - zero) * p, [(1 - zero) * m for m in marg]
 
 
@@ -988,9 +1034,17 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                 q_, run, short = _start(cur, e, season, today, pre_avail.get(e["id"]), hurt_now, out_n)
                 if left and run:  # coming off misses: each game's chance depends on whether he played the one before
                     proj, pvar = _streak_week(game_proj, cv, ahead, floor, q_, run, short, live_extra)
+                    # a whole week out (week_play_chance, 2026-11-30): mixed in at his floor
+                    z_, _ = _week_out(cur, e, season, today, _chances(cur, e, season, today, left, pre_avail.get(e["id"]), hurt_now, out_n)[1],
+                                      pre_avail.get(e["id"]), hurt_now, out_n)
+                    if z_ > 0 and not live_extra:
+                        f0_ = floor if floor is not None else 0.0
+                        m2_ = z_ * f0_ * f0_ + (1 - z_) * (pvar + proj * proj)
+                        proj = z_ * f0_ + (1 - z_) * proj
+                        pvar = max(0.0, m2_ - proj * proj)
                 else:
-                    _, qs = _healthy(cur, e, season, today, left, pre_avail.get(e["id"]), hurt_now, out_n, recent)
-                    proj, pvar = (projections.week_dist(game_proj, cv, ahead, {"zero": 0.0, "q": 1.0}, floor, qs, live_extra)
+                    z_, qs = _healthy(cur, e, season, today, left, pre_avail.get(e["id"]), hurt_now, out_n, recent, split=True)
+                    proj, pvar = (projections.week_dist(game_proj, cv, ahead, {"zero": z_, "q": 1.0}, floor, qs, live_extra)
                                   if left or live_extra else (floor, 0.0))
             elif live_extra and hist:  # no model (test leagues), a game on: his own spread, tonight as one more game
                 m_ = sum(hist) / len(hist)

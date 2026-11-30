@@ -482,3 +482,14 @@ Graded on **clutch-free** points; clutch is its own adjustment added on top. (`n
   Points per game is the single best predictor (FGA close behind; FTA, minutes, 3PM, AST, TOV weaker); adding AST or
   TOV or all 12 stats gains ≤ 0.005. Minutes add nothing once points are in.
   By scorer: 20+ PPG 0.96 → 0.83 (actual 2.3 a game), 10–20 0.57 → 0.48, under 10 0.37 → 0.25.
+
+## Chance of playing 1+ game this week, refit (2026-11-30)
+Saved projection check, Weeks 1–6 (3,312 player-weeks): said 30–40% played 11%, 40–50% → 16%, 50–60% → 32%,
+60–70% → 39%; 70–95% on target; 95–98% → 75%, 98–99.5% → 82%, 99.5%+ → 92%. Cause: each game an independent coin flip
+(a healthy player never lost a whole week; a player missing games came back too fast).
+Fit (`play.py`, `playfit.py`): every pool player-week '24–'26 (30,443), as of Monday: q = share of his team's last 20
+games played, streak = games missed in a row going in (cap 6), k = games that week; outcome = played 1+.
+Logistic: 2.4036 + 0.1874·logit(q) + 0.337·(k−3, ±2) + streak step (−1.44, −1.96, −2.39, −2.57, −2.85, −3.45 for 1…6+)
++ 0.2509·logit(q) at streak 0. Log loss current → new: fit 0.482 → 0.314, '27 check 0.366 → 0.258.
+'27 calibration current → new: 9% said → 21% played vs 17% → 14%; 39 → 58 vs 40 → 33; 60 → 80 vs 60 → 58;
+97 → 87 vs 97 → 98; 100 → 98 vs 98 → 99.
