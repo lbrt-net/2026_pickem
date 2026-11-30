@@ -10,6 +10,7 @@
   changed, return date moved, or cleared (off the list). Comment-only edits aren't logged.
 """
 import re
+from datetime import datetime, timezone
 import time
 import unicodedata
 
@@ -93,12 +94,15 @@ def sync(trigger: str = "scheduled", payload: dict | None = None) -> dict:
             run_id = cur.fetchone()["id"]
             conn.commit()
             try:
+                # the 5-minute slot this sync started in: every copy of the app that runs the same sync gets the same
+                # one, so a change is saved once (nba_injury_events_once)
+                slot = datetime.fromtimestamp(time.time() // 300 * 300, timezone.utc)
                 rows = parse(payload if payload is not None else fetch())
                 if payload is None and not rows:
                     raise RuntimeError("feed returned no injuries — keeping the last list")
                 match(rows, _players(cur))
                 cur.execute("SELECT player_id, espn_id, name, team, status, injury, return_date, comment FROM nba_injuries")
-                record(cur, changes(cur.fetchall(), rows))
+                record(cur, changes(cur.fetchall(), rows), slot)
                 cur.execute("DELETE FROM nba_injuries")
                 for r in rows:
                     cur.execute("""
@@ -106,6 +110,7 @@ def sync(trigger: str = "scheduled", payload: dict | None = None) -> dict:
                                                   comment, reported_at)
                         VALUES (%(player_id)s, %(espn_id)s, %(name)s, %(team)s, %(status)s, %(short)s, %(injury)s,
                                 %(return_date)s, %(comment)s, %(reported_at)s)
+                        ON CONFLICT DO NOTHING
                     """, r)
                 matched = sum(1 for r in rows if r["player_id"])
                 cur.execute("UPDATE nba_sync_runs SET finished_at = now(), ok = TRUE, games_seen = %s, added = %s WHERE id = %s",
@@ -152,14 +157,18 @@ def changes(old: list[dict], new: list[dict]) -> list[dict]:
     return out
 
 
-def record(cur, events: list[dict]) -> None:
+def record(cur, events: list[dict], slot: datetime | None = None) -> None:
+    """Save each change once: the same change already saved in this sync's slot (another copy of the app ran the
+    same sync) is skipped."""
+    slot = slot or datetime.fromtimestamp(time.time() // 300 * 300, timezone.utc)
     for e in events:
         cur.execute("""
             INSERT INTO nba_injury_events (player_id, espn_id, name, team, kind, status, prev_status, injury,
-                                           return_date, prev_return, comment, reported_at)
+                                           return_date, prev_return, comment, reported_at, slot)
             VALUES (%(player_id)s, %(espn_id)s, %(name)s, %(team)s, %(kind)s, %(status)s, %(prev_status)s, %(injury)s,
-                    %(return_date)s, %(prev_return)s, %(comment)s, %(reported_at)s)
-        """, {**{k: e.get(k) for k in ("player_id", "espn_id", "name", "team", "kind", "status", "prev_status", "injury",
+                    %(return_date)s, %(prev_return)s, %(comment)s, %(reported_at)s, %(slot)s)
+            ON CONFLICT DO NOTHING
+        """, {"slot": slot, **{k: e.get(k) for k in ("player_id", "espn_id", "name", "team", "kind", "status", "prev_status", "injury",
                                         "return_date", "prev_return", "comment")},
               "reported_at": e.get("reported_at") if e["kind"] != "cleared" else None})
 

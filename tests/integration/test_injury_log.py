@@ -90,3 +90,23 @@ def test_rules_page_settings_answer(league):
     assert r.status_code == 200, r.text
     sync = r.json()["constants"]["injury_sync"]
     assert sync["daily_hours"] == [12, 16] and sync["night_hour"] == 1
+
+
+def test_two_copies_of_the_same_sync_save_each_change_once(league):
+    """From Nov 23 two copies of the app ran every injury sync at the same moment and both saved every change
+    (2026-11-30 fix): the same change in the same 5-minute slot is saved once; a later sync's repeat is a new change."""
+    from datetime import datetime, timezone
+    cur = league.cur
+    slot = datetime(2026, 11, 30, 21, 45, tzinfo=timezone.utc)
+    ev = injuries.changes([], [row("pa1", "Out", "2026-12-02")])
+    injuries.record(cur, ev, slot)
+    injuries.record(cur, ev, slot)                                           # the second copy
+    cur.execute("SELECT count(*) AS n FROM nba_injury_events WHERE player_id = 'pa1'")
+    assert cur.fetchone()["n"] == 1
+    injuries.record(cur, ev, datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc))
+    cur.execute("SELECT count(*) AS n FROM nba_injury_events WHERE player_id = 'pa1'")
+    assert cur.fetchone()["n"] == 2
+    for _ in range(2):                                                       # the current list: once per player
+        cur.execute("INSERT INTO nba_injuries (player_id, name, status) VALUES ('pa1', 'pa1', 'Out') ON CONFLICT DO NOTHING")
+    cur.execute("SELECT count(*) AS n FROM nba_injuries WHERE player_id = 'pa1'")
+    assert cur.fetchone()["n"] == 1
