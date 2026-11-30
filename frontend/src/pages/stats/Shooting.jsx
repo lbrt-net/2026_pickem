@@ -243,7 +243,7 @@ export default function Shooting() {
 
   const league = useLeague();
   useEffect(() => {
-    fetch(`${API}/nba/stats/shot-value${leagueQ(league)}`, { credentials: "include" }).then(r => r.json()).then(setData).catch(() => setData({ players: [] }));
+    fetch(`${API}/nba/stats/shot-value${leagueQ(league)}`, { credentials: "include", cache: "no-cache" }).then(r => r.json()).then(setData).catch(() => setData({ players: [] }));
   }, [league]);
 
   const recent = data?.recent;
