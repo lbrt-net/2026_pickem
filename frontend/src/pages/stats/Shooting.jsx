@@ -20,10 +20,10 @@ const COLS = [
   { key: "team", label: "Team", left: true },
   { key: "minutes", label: "Min" },
   { key: "shots", label: "FGA" },
-  { key: "fga75", label: "FGA /75" },
-  { key: "diet", label: "Shot diet", left: true, nosort: true },
-  { key: "exp_pps", label: "Exp pts/shot", pct: "pct_exp" },
-  { key: "pps", label: "Pts/shot", pct: "pct_pps" },
+  { key: "fga75", label: "FGA\n/75" },
+  { key: "diet", label: "Shot\ndiet", left: true, nosort: true },
+  { key: "exp_pps", label: "Exp\npts/shot", pct: "pct_exp" },
+  { key: "pps", label: "Pts/\nshot", pct: "pct_pps" },
   // points over three yardsticks — what his shots should yield (difficulty), the league's average shot, a replacement
   // player's average shot — per 75 possessions, then in total over the stretch shown (season or last 28 days)
   { key: "added75", label: "Exp", group: "p75", pct: "pct_added75", big: true },

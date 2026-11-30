@@ -22,12 +22,12 @@
 .sh-table td.neg { color: var(--accent-red); }
 .sh-table td.big { font: 800 var(--fs-lg) var(--font-body); }
 /* value, then its percentile among the 300 in the condensed face and blue — no label */
-.sh-v { display: inline-flex; align-items: baseline; gap: 6px; }
+.sh-v { display: inline-grid; justify-items: end; line-height: 1.05; }   /* value, percentile underneath (2026-11-29) */
 .sh-v i, .sh-panel-nums span i { font: 500 var(--fs-sm) var(--font-body); font-style: normal; letter-spacing: 0.01em; }
 .sh-table td.exp, .sh-table td.exp .sh-v { font-style: italic; color: var(--accent-blue); }
 .sh-table td.exp .sh-v i { color: var(--text); font-style: normal; }
 /* shot diet: rim · short · mid · long two · three, one bar, widths = shares */
-.sh-diet { display: inline-flex; width: 84px; height: 9px; border-radius: 3px; overflow: hidden; vertical-align: middle; background: var(--slot-empty); }
+.sh-diet { display: inline-flex; width: 64px; height: 9px; border-radius: 3px; overflow: hidden; vertical-align: middle; background: var(--slot-empty); }
 .sh-diet i { display: block; height: 100%; }
 .sh-diet .d0 { background: var(--accent); }
 .sh-diet .d1 { background: color-mix(in srgb, var(--text) 75%, transparent); }
@@ -101,3 +101,7 @@
 /* two-row header (2026-11-29): "points over" groups — per 75, then the stretch's total */
 .sh-table th.grp { text-align: center; cursor: default; border-bottom: 1px solid var(--border); }
 .sh-table th.gs, .sh-table th.grp + th.grp { box-shadow: inset 1px 0 0 var(--border); }
+/* headers wrap onto two short lines (2026-11-29) */
+.sh-table th { white-space: pre-line; line-height: 1.15; }
+.sh-table td.name { white-space: normal; line-height: 1.15; min-width: 110px; max-width: 150px; }
+.sh-table td { height: 40px; }
