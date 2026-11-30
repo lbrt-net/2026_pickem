@@ -221,3 +221,15 @@
   .hm-table .w-pf { width: 50px; } .hm-table .w-rk { width: 26px; }
   .hm-table .hm-team > :first-child { width: 22px !important; height: 22px !important; flex: none; }
 }
+
+/* 2026-11-30 (iPhone SE, 375 px): the last team (4ST) was cut off — the table's height: 100% inside the stretched card
+   doesn't hold on a phone (one column), so the card clipped it; the table takes its own height there. GB is left out
+   on phones (the Standings page has it); the record never wraps (5-0-1 had broken onto two lines). */
+@media (max-width: 760px) {
+  .hm-top .hm-table { height: auto; flex: none; }
+}
+@media (max-width: 600px) {
+  .hm-table .w-gb, .hm-table td.gb { display: none; }
+  .hm-table .w-wl { width: 54px; }
+  .hm-table td.c { white-space: nowrap; }
+}

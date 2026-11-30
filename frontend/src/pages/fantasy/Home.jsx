@@ -124,7 +124,7 @@ function Standings({ rows, tie }) {
     <section className="hm-panel" aria-label="Standings">
       <Head aside="Full standings →" to={`${base()}/standings`}>Standings</Head>
       <table className="hm-table">
-        <thead><tr><th className="w-edge" /><th className="w-rk">Rk</th><th>Team</th><th className="c w-wl" title="Wins-losses(-ties)">W-L</th><th className="c w-gb" title="Games behind the leader">GB</th><th className="num w-pf" title="Points scored, average per week">PF/wk</th><th className="num w-pf" title="Points scored against, average per week">PA/wk</th><th className="w-l5" title="Last 5 weeks">Last 5</th></tr></thead>
+        <thead><tr><th className="w-edge" /><th className="w-rk">Rk</th><th>Team</th><th className="c w-wl" title={tie ? "Wins-ties-losses" : "Wins-losses"}>{tie ? "W-T-L" : "W-L"}</th><th className="c w-gb" title="Games behind the leader">GB</th><th className="num w-pf" title="Points scored, average per week">PF/wk</th><th className="num w-pf" title="Points scored against, average per week">PA/wk</th><th className="w-l5" title="Last 5 weeks">Last 5</th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.team.id} style={{ "--tc": accent(r.team.color) }}>
