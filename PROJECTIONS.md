@@ -468,3 +468,17 @@ FTA, TOV; player-seasons with 300+ min), named from their centers. New is better
 - Leans stay under ±0.35 in every slice except F top 25 (both formulas project ~1.25 too high).
 - Own weights per tier (fit '24+'25): top 25 → preseason worth 25 games, last 6 weeks, 80% prior; held out it gains
   0.03 over the general formula. Not worth a second rule: one formula for everyone.
+
+### Clutch split out (2026-11-30, commissioner: "clutch is pure noise")
+Graded on **clutch-free** points; clutch is its own adjustment added on top. (`nc.py`, `clutch.py`, `clutch_fit.py`)
+- Blend refit on clutch-free points (fit '24+'25): same shape, preseason worth **10** games (was 15), **70%** prior,
+  last **4** finished weeks. Best-game miss '24 / '25 / '26 / '27: current 6.00 / 6.18 / 6.16 / 6.11 → new
+  5.73 / 5.80 / 5.86 / 5.88 (15 games: 5.74 / 5.80 / 5.86 / 5.89 — a tie).
+- Clutch adjustment, as of each Monday, predicting his clutch points per game the rest of the season (14,425
+  player-weeks; held-out '26+'27; in fantasy points, 2 per clutch point; actual average 0.70 a game):
+  league average 0.65 miss · his 3 seasons before (what the build uses) 0.50 · his season so far 0.57 ·
+  league clutch share (3.57%) × his points this season 0.42 · **0.028 × PTS/G + 0.11 × clutch/G this season +
+  0.26 × clutch/G over the 3 seasons before − 0.07 (clutch points per game) 0.39**.
+  Points per game is the single best predictor (FGA close behind; FTA, minutes, 3PM, AST, TOV weaker); adding AST or
+  TOV or all 12 stats gains ≤ 0.005. Minutes add nothing once points are in.
+  By scorer: 20+ PPG 0.96 → 0.83 (actual 2.3 a game), 10–20 0.57 → 0.48, under 10 0.37 → 0.25.
