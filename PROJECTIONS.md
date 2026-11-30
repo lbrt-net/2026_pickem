@@ -431,3 +431,27 @@ Opponents, not averaged (commissioner: a week is his best game). Softest third o
 | 4 | 23.1 | 24.0 | 24.4 | 25.1 |
 Each soft game adds ~0.7 to the best game; 0 → 3 soft ≈ +2.0–2.2 at the same game count. Softest single opponent by
 tenths: +0.5 … +2.9 vs baseline (noisy middle); toughest single opponent hurts little (+1.2 → +2.4 by fifths).
+
+## Weekly blend backtest: prior + last 4 finished weeks (2026-11-30)
+Commissioner's ask: keep "prior + recent" but find the best weights; recent counted in **finished weeks** (a week is
+done Monday 12:00 am). Scripts: `scripts/projection_study/weekly_blend/` (build → bt → grid → test).
+- Data: every regular-season game '24–'27 (through 2026-11-25) scored with the site's live rules; preseason number =
+  the projection pipeline + 3-season clutch for '24–'26, the site's PROJ AVG for '27. Each player-week from Week 2 on
+  predicted from finished weeks only. Fit on '24+'25; '26 and '27 held out.
+- Target: his best game that week (the weekly score), via best-of-n with his own swing (same for every candidate),
+  plus his per-game average that week.
+- Preseason levels vs the season: '24 +1.3 low, '25 +0.2, '26 +0.2, **'27 1.2 high so far**.
+
+| Formula | best-game miss '24 / '25 / **'26 / '27** | per-game miss '26 / '27 |
+|---|---|---|
+| Current (25% preseason + 75% last 4 calendar weeks incl. this one; under 4 games = preseason) | 6.78 / 7.01 / **6.96 / 6.85** | 5.05 / 5.02 |
+| Preseason only | 7.45 / 7.45 / 7.75 / 7.40 | 5.69 / 5.49 |
+| Season average only | 6.74 / 6.88 / 6.95 / 7.11 | 5.05 / 5.09 |
+| **Prior = preseason worth 15 games + season so far; 70% prior + 30% last 4 finished weeks** | 6.49 / 6.57 / **6.64 / 6.63** | 4.89 / 4.85 |
+| Same, preseason worth 10 games | 6.49 / 6.57 / 6.64 / 6.62 | 4.88 / 4.83 |
+| Decaying average (preseason worth 4 games, each older week ×0.9) | 6.49 / 6.59 / 6.64 / 6.63 | 4.89 / 4.85 |
+
+Winner (best on the fit seasons, holds on both held-out ones): ~4–5% smaller misses. The current rule leans 75% on
+~3 weeks (at Monday the window's 4th week is the empty current one) and drops the rest of the season. Grid: preseason
+worth 0–50 games, last 1–6 weeks, 0–100% on the prior; a 3-way tie near the top, so the exact numbers barely matter.
+Not on the site yet.
