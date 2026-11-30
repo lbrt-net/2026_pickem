@@ -153,6 +153,7 @@ function overview() {
       // a past season's games carry the year (2026-10-21) — "Week 22 · Mar 23 – Mar 29, 2026" isn't this season
       const yr = g.date < "2026-10-01" ? `, ${g.date.slice(0, 4)}` : "";
       h += `<tr class="wk"><td colspan="${fp ? 21 : 17}">${g.week != null ? `Week ${g.week}` : "After the fantasy season"} · ${md(m.toISOString().slice(0, 10))} – ${md(e.toISOString().slice(0, 10))}${yr}</td></tr>`; }
+    if (g.out) { h += `<tr class="out"><td class="l">${md(g.date)}</td><td class="l">${g.home ? "" : "@"}${g.opp}</td><td colspan="${(fp ? 21 : 17) - 2}" class="l">${dnp(g.out)}</td></tr>`; continue; }  // missed games count in the 10 (2026-11-29)
     h += `<tr><td class="l">${md(g.date)}</td><td class="l">${g.home ? "" : "@"}${g.opp}</td><td>${g.min}</td><td class="acc ${g.best ? "best" : ""}">${g.fp.toFixed(1)}</td><td></td>${catCells(fp ? g.cat : g.raw, true)}</tr>`;
   }
   if (RECENT.length) h += `</tbody></table>`;
@@ -192,6 +193,8 @@ function availability() {
   }
   return h + `</div>`;
 }
+// a missed game's label: "DNP · Injury", or just "DNP" when the feed gives no reason
+const dnp = r => (!r || r === "Did not play" ? "DNP" : `DNP · ${r}`);
 function gamelog() {
   const G = [["Scoring", [["pts", "PTS"], ["fg3m", "3PTM"], ["clutch_pts", "Clutch"], ["fgx", "FG-"], ["ftx", "FT-"], ["blkd", "BLKD"]]], ["Playmaking", [["ast", "AST"], ["tov", "TO"]]], ["Boards", [["oreb", "OREB"], ["dreb", "DREB"]]], ["Stocks", [["stl", "STL"], ["blk", "BLK"]]]];
   const fp = MODE === "fp", n = fp ? 21 : 17;
@@ -219,7 +222,7 @@ function gamelog() {
       h += `<tr class="wk"><td colspan="${n}">${g.week != null ? `Week ${g.week}` : "Outside the fantasy season"} · ${md(m.toISOString().slice(0, 10))} – ${md(e.toISOString().slice(0, 10))}</td></tr>`; }
     const opp = `${g.home ? "" : "@"}${g.opp}`, res = g.res || "";
     if (g.up) { h += `<tr class="out"><td class="l">${md(g.date)}</td><td class="l">${opp}</td><td class="l"></td><td colspan="${n - 3}"></td></tr>`; continue; }
-    if (g.out) { h += `<tr class="out"><td class="l">${md(g.date)}</td><td class="l">${opp}</td><td class="l">${res}</td><td colspan="${n - 3}" class="l">OUT · ${g.out}</td></tr>`; continue; }
+    if (g.out) { h += `<tr class="out"><td class="l">${md(g.date)}</td><td class="l">${opp}</td><td class="l">${res}</td><td colspan="${n - 3}" class="l">${dnp(g.out)}</td></tr>`; continue; }
     h += `<tr><td class="l">${md(g.date)}</td><td class="l">${opp}</td><td class="l">${res}</td><td>${g.min}</td><td class="acc ${g.best ? "best" : ""}">${g.fp.toFixed(1)}</td>${cells(g)}</tr>`;
   }
   return h + `</tbody></table></div>`;

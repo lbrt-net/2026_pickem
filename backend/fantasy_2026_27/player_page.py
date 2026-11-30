@@ -228,7 +228,7 @@ def season_log(cur, player_id: str, season: str, pg: dict, weeks: list[dict]) ->
                 row.update(min=p["min"], fp=p["fp"], cat=p["cat"], raw=p["raw"], best=g["game_id"] in best)
             elif g["status"] == "final":
                 b = box.get(g["game_id"])
-                row["out"] = (b["dnp_reason"] if b and b["dnp_reason"] else "Did not play").replace("DNP - ", "")
+                row["out"] = _dnp_text(b["dnp_reason"] if b else None)
             elif g["status"] in ("postponed", "cancelled"):
                 row["out"] = g["status"].capitalize()
             else:
@@ -236,6 +236,26 @@ def season_log(cur, player_id: str, season: str, pg: dict, weeks: list[dict]) ->
             rows.append(row)
     rows.sort(key=lambda r: r["date"])
     return rows
+
+
+def _dnp_text(reason) -> str:
+    """The box score's DNP reason in plain words (2026-11-29: the feed sends codes like INACTIVE_COACH, DND_INJURY)."""
+    if not reason:
+        return "Did not play"
+    r = str(reason).strip()
+    for pre in ("DNP - ", "DND - ", "NWT - "):
+        r = r.replace(pre, "")
+    if not (r.isupper() and "_" in r):
+        return r
+    w = r
+    for pre in ("INACTIVE_", "DND_", "DNP_", "NWT_"):   # inactive / did not dress / did not play / not with team
+        if w.startswith(pre):
+            w = w[len(pre):]
+            break
+    words = {"COACH": "Coach's decision", "INJURY": "Injury", "ILLNESS": "Illness", "GLEAGUE": "G League", "G_LEAGUE": "G League",
+             "PERSONAL": "Personal reasons", "SUSPENDED": "Suspended", "SUSPENSION": "Suspended", "REST": "Rest",
+             "NOT_WITH_TEAM": "Not with team", "HEALTH_SAFETY": "Health and safety", "TRADE": "Trade pending"}
+    return words.get(w, w.replace("_", " ").capitalize())
 
 
 def _moves(cur, scenario: str, player_id: str) -> list[dict]:
@@ -469,6 +489,13 @@ def build(cur, scenario: str, player_id: str, pool_row: dict | None, owner: dict
                               for g in _team_games(cur, LIVE, team)]
         elif s_name in played_in:
             glog[s_name] = season_log(cur, player_id, s_name, mine[s_name], sds[s_name]["weeks"])
+
+    # last 10 games INCLUDING the ones he missed (2026-11-29, commissioner: "show DNPs in the recent 10"): the last 10 of
+    # his teams' finished games from the game log; a missed game carries "out" (the reason) instead of a line
+    done_all = [r for s_name in SEASONS if s_name in glog for r in glog[s_name] if not r.get("up")]
+    if done_all:
+        recent = [{k: r[k] for k in ("date", "opp", "home", "week", "min", "fp", "cat", "raw", "best", "out") if k in r}
+                  for r in sorted(done_all, key=lambda r: r["date"])[-10:]]
 
     # availability: per season, each team game played / missed (regular season); this season also lists the games
     # still to come (p None), so every strip is on the same full-schedule scale (2026-10-20)
