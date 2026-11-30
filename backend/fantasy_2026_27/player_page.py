@@ -25,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .logic import score_breakdown
-from .projections import recent_start, season_weight, shown_max
+from .projections import recent_start, season_weight, shown_max, v2_active, FINISHED_WEEKS, PRIOR_SHARE, PRIOR_GAMES
 from .weeks import season_weeks, week_for
 
 SEASONS = ("2022-23", "2023-24", "2024-25", "2025-26", "2026-27")
@@ -423,6 +423,16 @@ def build(cur, scenario: str, player_id: str, pool_row: dict | None, owner: dict
     elif ph:  # 25% preseason + 75% his numbers once he has 4+ games in the last 4 weeks, else preseason (season_weight)
         start = recent_start(sds[LIVE]["weeks"], today) if sds[LIVE].get("weeks") else None
         w = season_weight(sum(1 for g in mine[LIVE]["games"] if start and g["date"] >= start.isoformat()))
+        lw = sds[LIVE].get("weeks") or []
+        if v2_active(lw, today):
+            # Week 7 on (2026-11-30, the weekly projections' v2 rule): weight on his own numbers = 30% (recent, when he
+            # played in the last 4 finished weeks) + 70% × games ÷ (10 + games) (the prior's share), finished weeks only
+            cw = week_for(lw, today)
+            i = next(k for k, x in enumerate(lw) if x["week"] == cw["week"])
+            fin, rec = cw["start"].isoformat(), lw[max(0, i - FINISHED_WEEKS)]["start"].isoformat()
+            n = sum(1 for g in mine[LIVE]["games"] if g["date"] < fin)
+            played_recent = any(rec <= g["date"] < fin for g in mine[LIVE]["games"])
+            w = (1 - PRIOR_SHARE) * played_recent + PRIOR_SHARE * n / (PRIOR_GAMES + n)
         mix = lambda a, b: round((1 - w) * a + w * b, 1) if a is not None and b is not None else (b if a is None else a)
         for k in ("max", "avg", "floor", "ceil"):
             header[k] = mix(ph.get(k), header[k])

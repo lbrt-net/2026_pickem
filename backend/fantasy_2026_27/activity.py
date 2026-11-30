@@ -56,7 +56,27 @@ def _values(cur, scenario) -> "callable":
             games.setdefault(r["id"], {}).setdefault(w, 0)
             games[r["id"]][w] += 1
 
+    today = as_of(lg)
+    cur_week = next((w["week"] for w in weeks if w["start"] <= today <= w["end"]), None)
+
+    def value_v2(eid, week):
+        """Week 7 on (2026-11-30, the weekly projections' v2 rule in weekly units): 70% prior + 30% his weekly best over
+        the last 4 finished weeks through the move's week; prior = (3 weeks of PROJ MAX + his weekly bests this season,
+        finished weeks) ÷ (3 + those weeks) — 10 games ≈ 3 weeks. Clutch stays in (weekly bests can't be split)."""
+        p = proj.get(eid)
+        last = week if (cur_week is None or week < cur_week) else week - 1   # finished weeks only
+        mine = weekly.get(eid, {})
+        season = [mine[k] for k in range(1, last + 1) if k in mine]
+        recent = [mine[k] for k in range(last - projections.FINISHED_WEEKS + 1, last + 1) if k in mine]
+        if p is None and not season:
+            return 0.0
+        k_w = projections.PRIOR_GAMES / 3.3
+        prior = (k_w * p + sum(season)) / (k_w + len(season)) if p is not None else sum(season) / len(season)
+        return projections.PRIOR_SHARE * prior + (1 - projections.PRIOR_SHARE) * sum(recent) / len(recent) if recent else prior
+
     def value(eid, week):
+        if (week or 0) >= projections.V2_FROM_WEEK:
+            return value_v2(eid, week)
         p = proj.get(eid)
         # the 4 weeks ending with the move's week (2026-10-23): it keeps moving with that week's games and locks once
         # the week is over
