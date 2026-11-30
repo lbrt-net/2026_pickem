@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import TeamIcon from "./TeamIcon";
-import { Headshot, NbaTeamSquare } from "./RosterBits";
+import { Headshot, NbaTeamSquare, PositionBadge } from "./RosterBits";
 import { EntityLink, TeamLink } from "./links";
 import { ctMonthDay, ctWeekday, entityShort } from "./format";
 import { base, useFantasyApi } from "./data";
@@ -28,6 +28,7 @@ function Move({ e, sign, via }) {
   return (
     <span className="la-mv">
       <i className={`la-sign ${sign === "+" ? "add" : "drop"}`} aria-label={sign === "+" ? "added" : "dropped"}>{sign === "+" ? "+" : "−"}</i>
+      <PositionBadge entry={e} size={18} />
       <Pic e={e} />
       <span className="la-nm">
         <EntityLink id={e.id} name={short(e)} style={{ color: "inherit", textDecoration: "none" }} />
@@ -72,7 +73,7 @@ export default function LeagueActivity({ teams, preDraft }) {
         return (
           <div key={keyOf(e)} data-k={keyOf(e)} className="la-ev">
             {t ? <TeamIcon team={t} size={22} /> : <span />}
-            <span className="la-who"><TeamLink ownerId={t?.owner_user_id} name={e.team_name} style={{ color: "inherit", textDecoration: "none" }} /></span>
+            <span className="la-who"><TeamLink ownerId={t?.owner_user_id} name={t?.abbreviation || e.team_name} style={{ color: "inherit", textDecoration: "none" }} /></span>
             <span className="la-moves">
               {e.adds.map(p => <Move key={`a${p.id}`} e={p} sign="+" via={p.via} />)}
               {e.drops.map(p => <Move key={`d${p.id}`} e={p} sign="-" via={p.via === "trade" ? "trade" : null} />)}
@@ -119,8 +120,8 @@ export default function LeagueActivity({ teams, preDraft }) {
       {preDraft && <p className="hm-empty">League activity — draft picks, adds and drops — will show here after the draft.</p>}
       {data === undefined && !preDraft && <p className="la-msg">Loading…</p>}
       {!preDraft && shown.some(e => e.kind === "moves") && (
-        <div className="la-ev la-cols" aria-hidden="true"><span /><span /><span className="la-mv"><span /><span /><span className="la-nm" />
-          <span className="la-n" title="His NBA team's games in the week the move counts for">Gms</span><span className="la-n" title="Season MAX: his average weekly best so far">Max</span></span><span /></div>
+        <div className="la-ev la-cols" aria-hidden="true"><span /><span /><span className="la-mv"><span /><span /><span /><span className="la-nm" />
+          <span className="la-n la-gh" title="A move counts from the next roster lock after it: his NBA team's games in that week">Gms next lock</span><span className="la-n" title="Season MAX: his average weekly best so far">Max</span></span><span /></div>
       )}
       {/* the same moves, invisible, most important first — only to measure each one's height */}
       <div ref={measureRef} className="la-measure" aria-hidden="true">{entries.map(render)}</div>

@@ -39,3 +39,9 @@
 .la-cols + .la-ev { border-top: 0; }
 .la-by + .la-price { margin-left: 0; }
 .la-ev.draft .la-mv { grid-template-columns: auto auto; justify-content: start; }
+
+/* 2026-11-30: team tag instead of the full name; the position square is back beside the picture; the games header says
+   the move counts from the next lock */
+.la-ev { grid-template-columns: 22px 52px minmax(0, 1fr) 46px; }
+.la-mv { grid-template-columns: 16px 18px 30px minmax(0, 1fr) 28px 40px; }
+.la-cols .la-gh { justify-self: end; white-space: nowrap; }
