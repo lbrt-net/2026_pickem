@@ -103,16 +103,18 @@ function Court() {
   );
 }
 function hexColor(d) {
-  const t = Math.max(-1, Math.min(1, d / 0.3)), p = Math.round(100 * Math.abs(t) ** 0.8);
+  const t = Math.max(-1, Math.min(1, d / 0.2)), p = Math.round(100 * Math.abs(t) ** 0.8);
   return `color-mix(in srgb, var(${t >= 0 ? "--good" : "--bad"}) ${p}%, var(--hex-mid))`;
 }
 function HexChart({ r, hex }) {
   const [tip, setTip] = useState(null);
   if (!hex || !r.hex?.length) return <div className="sh-panel-empty">No chart yet.</div>;
   const R = hex.r, corner = [...Array(6)].map((_, k) => [Math.cos((60 * k - 30) * Math.PI / 180), Math.sin((60 * k - 30) * Math.PI / 180)]);
-  const cells = r.hex.map(([q, rr, n, pts]) => {
+  const cells = r.hex.map(([q, rr, n, pts, sm]) => {
     const f = 75 * n / r.poss, lg = hex.league[`${q},${rr}`] ?? pts / n;
-    const d = (pts / n - lg) * n / (n + 6);
+    // color: the smoothed, balanced value from the export (neighbors of the same type, credibility, totals kept); the
+    // hover keeps his raw numbers
+    const d = sm ?? (pts / n - lg) * n / (n + 6);
     const s = 0.92 * R * Math.sqrt(Math.min(f, hex.cap) / hex.cap);
     const cx = R * SQ3 * (q + rr / 2), cy = cy_(R * 1.5 * rr);
     return { key: `${q},${rr}`, cx, cy, n, pts, lg, f, fill: hexColor(d), pts6: corner.map(([a, b]) => `${(cx + s * a).toFixed(1)},${(cy + s * b).toFixed(1)}`).join(" ") };
@@ -125,7 +127,7 @@ function HexChart({ r, hex }) {
       </svg>
       <div className="hx-foot">
         {tip ? <span>{tip.n} shot{tip.n === 1 ? "" : "s"} · {(tip.pts / tip.n).toFixed(2)} pts/shot · league {tip.lg.toFixed(2)} · {tip.f.toFixed(2)} per 75</span>
-          : <span className="hx-key"><i style={{ background: hexColor(-0.3) }} />below league<i style={{ background: "var(--hex-mid)" }} />even<i style={{ background: hexColor(0.3) }} />above</span>}
+          : <span className="hx-key"><i style={{ background: hexColor(-0.2) }} />below league<i style={{ background: "var(--hex-mid)" }} />even<i style={{ background: hexColor(0.2) }} />above</span>}
       </div>
     </div>
   );
