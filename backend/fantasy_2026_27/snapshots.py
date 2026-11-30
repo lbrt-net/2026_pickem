@@ -243,10 +243,17 @@ def take_proj(cur, scenario: str) -> int:
     rows = cur.fetchall()
     pre.update({r["id"]: r["proj_avg"] for r in rows})
     curve.update({r["id"]: r["proj_week"] for r in rows})
+    team_ids = {r["id"] for r in rows}
+    # from Week 7 on: the v2 rule (projections.blend_v2), finished weeks only, clutch split out; weeks 1–6 as saved
+    v2_in = projections.inseason_inputs(cur, season, weeks, today, rules) if projections.v2_active(weeks, today) else None
     n = 0
     for eid in set(pre) | set(recent):
         games = recent.get(eid, [])
-        mean = blend(pre.get(eid), games)
+        if v2_in is not None and pre.get(eid) is not None:
+            mean = projections.blend_v2(pre.get(eid), v2_in.get(eid), rules,
+                                        None if eid in team_ids else (curve.get(eid) or {}).get("clutch_pg") or 0.0)
+        else:
+            mean = blend(pre.get(eid), games)
         if mean is None:
             continue
         sd = projections.game_cv(curve.get(eid), spread.get(eid, [])) * mean  # his swing: last 20 weeks (projections.game_cv)

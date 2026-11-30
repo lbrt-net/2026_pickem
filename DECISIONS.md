@@ -308,6 +308,19 @@ first). Study: PROJECTIONS.md "Free-agent study".
 
 ## Weekly projections
 
+**2026-11-30 · From Week 7 on: prior + last 4 finished weeks, clutch split out** (commissioner; replaces the 25/75 rule
+below for Week 7 and later — Weeks 1–6 and everything already saved, Week 7's frozen recap copy and projection-check
+row included, stay as they were; preseason projections themselves unchanged). A week is finished at Monday 12:00 am;
+only finished weeks count. One game's number = **70% prior + 30% his average over the last 4 finished weeks** (no games
+there = the prior), prior = (10 × his preseason PROJ AVG minus its clutch + his points this season) ÷ (10 + his games),
+all **clutch-free** (clutch is noise); then **+ expected clutch** = −0.0667 + 0.0278 × PTS/G + 0.1144 × clutch PTS/G this
+season + 0.2558 × clutch PTS/G over the 3 seasons before (under 3 games = the 3-season number), scored by the rules.
+NBA teams: the same blend, no clutch. His swing, the opponent factors, best-of-the-week and chance of playing are
+unchanged. Why: backtest '24–'27 (PROJECTIONS.md "Weekly blend backtest"): best-game miss 6.94 → 6.60 on the held-out
+seasons, better in every tier / position / minutes / archetype view, no lean. Used by the week total, the number under
+each game, the projection check and the recap's frozen week (`projections.blend_v2`). Not yet: the player page header
+and the transaction log's values still use 25/75. *Protected by:* `tests/integration/test_week_projection.py::test_v2_from_week_7_finished_weeks_and_clutch_split_out`, `::test_v2_rule`.
+
 **2026-10-20 · Set in stone: projections blend the preseason with his last 4 weeks** (replaces the 2026-10-18 games-
 played rule, 1/14 a game, and the calendar rule before it). Once he's played at least 4 games in the last 4 weeks (this
 week and the 3 before), his per-game number = 25% preseason PROJ AVG + 75% his average over those 4 weeks — a moving

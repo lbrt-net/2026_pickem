@@ -822,6 +822,8 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                         scores.setdefault(t, []).append(team_game_points(mine > theirs, mine, theirs, rules, px.get((g["game_id"], t))))
 
     wx = scoring_mod.team_extras(cur, [g["game_id"] for gs in games.values() for g in gs]) if tris else {}
+    # From Week 7 on, one game's number = the v2 rule (projections.blend_v2): finished weeks only, clutch split out
+    v2_in = projections.inseason_inputs(cur, season, weeks, today, rules, ids=set(pids) | set(tris)) if projections.v2_active(weeks, today) else None
     # Current injuries (nba.injuries, present state only). Out → each game before ESPN's estimated return date
     # (every game when there's none) is marked out and left out of his projection; Day-To-Day projects as usual.
     # The report is always read for 1+ Game % (games he's out for = 0); injuries=False leaves the rest untouched.
@@ -922,8 +924,12 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
         pvar = 0.0
         # one game's projection: preseason PROJ AVG blended with this season's games (projections.blend); no
         # preseason number (test leagues) = his own games
-        game_proj = projections.blend(pre_game.get(e["id"]), season_scores.get(e["id"], [])) if pre_game.get(e["id"]) is not None else (
-            sum(hist) / len(hist) if hist else None)
+        if v2_in is not None and pre_game.get(e["id"]) is not None:
+            game_proj = projections.blend_v2(pre_game.get(e["id"]), v2_in.get(e["id"]), rules,
+                                             (curves.get(e["id"]) or {}).get("clutch_pg") or 0.0 if e["kind"] == "player" else None)
+        else:
+            game_proj = projections.blend(pre_game.get(e["id"]), season_scores.get(e["id"], [])) if pre_game.get(e["id"]) is not None else (
+                sum(hist) / len(hist) if hist else None)
         if hist and game_proj is not None:  # his week = his own game spread, centred on that number (one truth)
             shift = game_proj - sum(hist) / len(hist)
             hist = [x + shift for x in hist]

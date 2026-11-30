@@ -224,6 +224,104 @@ def blend(pre: float | None, recent: list[float]) -> float | None:
     return (1 - w) * pre + w * own
 
 
+# From Week 7 on (commissioner, 2026-11-30; DECISIONS.md "Weekly projections"; backtest PROJECTIONS.md "Weekly blend
+# backtest"): finished weeks only (a week is done at Monday 12:00 am), clutch split out as noise.
+#   prior  = (10 × clutch-free preseason PROJ AVG + his clutch-free points this season) ÷ (10 + his games)
+#   number = 70% prior + 30% his clutch-free average over the last 4 finished weeks (no games there = the prior)
+#            + expected clutch: −0.0667 + 0.0278 × PTS/G + 0.1144 × clutch PTS/G this season + 0.2558 × clutch PTS/G
+#              over the 3 seasons before (under 3 games this season = the 3-season number), in clutch points.
+# Weeks 1–6 keep the 25/75 rule above; nothing already saved is rebuilt.
+V2_FROM_WEEK = 7
+PRIOR_GAMES = 10
+PRIOR_SHARE = 0.7
+FINISHED_WEEKS = 4
+CLUTCH_FIT = (-0.0667, 0.0278, 0.1144, 0.2558)  # intercept, PTS/G, clutch/G this season, clutch/G 3 seasons before
+CLUTCH_MIN_GAMES = 3
+
+
+def v2_active(weeks: list[dict], today) -> bool:
+    cur = week_for(weeks, today)
+    return bool(cur and cur["week"] >= V2_FROM_WEEK)
+
+
+def clutch_fp(rules: dict, clutch_pts: float) -> float:
+    """What clutch points are worth under the rules (every player component on a clutch_* stat)."""
+    from . import scoring as scoring_mod
+    comps = [c for c in rules["player"]["components"] if c["stat"].startswith("clutch_")]
+    return scoring_mod.points({"components": comps}, {"clutch_pts": clutch_pts}) if comps and clutch_pts else 0.0
+
+
+def inseason_inputs(cur, season: str, weeks: list[dict], today, rules: dict, ids=None) -> dict:
+    """The v2 rule's inputs, finished weeks only (games before this week's Monday): entity id → {"season": clutch-free
+    game scores this season, "recent": those in the last 4 finished weeks, "n", "pts", "clutch"} (players and NBA
+    teams; a team has no clutch)."""
+    from .logic import player_points, team_game_points
+    from . import scoring as scoring_mod
+    cur_w = week_for(weeks, today)
+    if not cur_w:
+        return {}
+    i = next(k for k, w in enumerate(weeks) if w["week"] == cur_w["week"])
+    before, rec_from = cur_w["start"], weeks[max(0, i - FINISHED_WEEKS)]["start"]
+    out = {}
+    q = """SELECT pg.player_id, g.game_date, pg.pts, pg.fgm, pg.fga, pg.fg3m, pg.ftm, pg.fta, pg.oreb, pg.dreb, pg.ast, pg.stl,
+                  pg.blk, pg.tov, pg.blkd, pg.clutch_pts
+           FROM nba_player_games pg JOIN nba_games g ON g.game_id = pg.game_id
+           WHERE pg.season = %s AND g.game_type = 'regular' AND pg.minutes > 0 AND g.game_date < %s"""
+    args = [season, before]
+    if ids is not None:
+        q += " AND pg.player_id = ANY(%s::text[])"
+        args.append(list(ids))
+    cur.execute(q, args)
+    for r in cur.fetchall():
+        c = r["clutch_pts"] or 0
+        p = player_points(r, rules) - clutch_fp(rules, c)
+        d = out.setdefault(r["player_id"], {"season": [], "recent": [], "n": 0, "pts": 0.0, "clutch": 0.0})
+        d["season"].append(p)
+        if r["game_date"] >= rec_from:
+            d["recent"].append(p)
+        d["n"] += 1
+        d["pts"] += r["pts"] or 0
+        d["clutch"] += c
+    cur.execute("""SELECT game_id, game_date, home_team, away_team, home_score, away_score FROM nba_games
+                   WHERE season = %s AND game_type = 'regular' AND status = 'final' AND missing_since IS NULL AND game_date < %s""",
+                (season, before))
+    games = cur.fetchall()
+    tx = scoring_mod.team_extras(cur, [g["game_id"] for g in games])
+    for g in games:
+        for t, mine, theirs in ((g["home_team"], g["home_score"], g["away_score"]), (g["away_team"], g["away_score"], g["home_score"])):
+            if ids is not None and t not in ids:
+                continue
+            p = team_game_points(mine > theirs, mine, theirs, rules, tx.get((g["game_id"], t)))
+            d = out.setdefault(t, {"season": [], "recent": [], "n": 0, "pts": 0.0, "clutch": 0.0})
+            d["season"].append(p)
+            if g["game_date"] >= rec_from:
+                d["recent"].append(p)
+            d["n"] += 1
+    return out
+
+
+def expected_clutch(inp: dict | None, clutch_3yr: float) -> float:
+    """Expected clutch points per game (CLUTCH_FIT); under 3 games this season = his 3-season clutch per game."""
+    if not inp or inp["n"] < CLUTCH_MIN_GAMES:
+        return clutch_3yr
+    a, b_pts, b_cl, b_3 = CLUTCH_FIT
+    return max(0.0, a + b_pts * inp["pts"] / inp["n"] + b_cl * inp["clutch"] / inp["n"] + b_3 * clutch_3yr)
+
+
+def blend_v2(pre: float | None, inp: dict | None, rules: dict, clutch_3yr: float | None = None) -> float | None:
+    """Per-game number from Week 7 on. pre = his preseason PROJ AVG (clutch in, as stored); clutch_3yr = the preseason
+    build's 3-season clutch points per game (players; None = an NBA team, no clutch)."""
+    season = (inp or {}).get("season") or []
+    recent = (inp or {}).get("recent") or []
+    player = clutch_3yr is not None
+    pre_nc = None if pre is None else pre - (clutch_fp(rules, clutch_3yr) if player else 0.0)
+    if pre_nc is None and not season:
+        return None
+    prior = (PRIOR_GAMES * pre_nc + sum(season)) / (PRIOR_GAMES + len(season)) if pre_nc is not None else sum(season) / len(season)
+    level = PRIOR_SHARE * prior + (1 - PRIOR_SHARE) * sum(recent) / len(recent) if recent else prior
+    return level + (clutch_fp(rules, expected_clutch(inp, clutch_3yr)) if player else 0.0)
+
+
 def team_games(cur, season: str, weeks: list[dict]) -> dict:
     """NBA team → {fantasy week: regular-season games that week}.
 

@@ -147,3 +147,35 @@ def test_pickups_with_injuries_and_text_dates(league, monkeypatch):
     monkeypatch.setattr(pickups, "week_view", text_dates)
     out = pickups.pickups(cur, S, A, None, force=True)
     assert out["show"] and "depth" in out
+
+
+def test_v2_from_week_7_finished_weeks_and_clutch_split_out(league):
+    """2026-11-30 (commissioner): from Week 7 on, one game's number = 70% prior (preseason, clutch-free, worth 10 games,
+    + his clutch-free games this season) + 30% his last 4 finished weeks, + expected clutch; Weeks 1–6 keep 25/75."""
+    from backend.fantasy_2026_27 import logic, scoring as scoring_mod
+    cur = league.cur
+    cur.execute("INSERT INTO fantasy_pool (season, player_id, name, proj_avg, proj_week, source) VALUES ('2025-26', 'pa1', 'Alpha One', 40, %s, 'manual')",
+                (Json({"e": [40, 45, 50], "clutch_pg": 0.5}),))
+    league.commit()
+    rules = scoring_mod.league_rules(cur, S)
+    league.clock(date(2025, 11, 25))                                   # Week 6: the old rule (2 games in 4 weeks < 4 → preseason)
+    assert _entry(cur, A, "pa1")["game_proj"] == 40
+    league.clock(date(2025, 12, 2))                                    # Week 7
+    rows = [dict(pts=30, dreb=5, ast=5, fgm=15, fga=15), dict(pts=10, dreb=2, ast=2, fgm=5, fga=5)]   # his Week 1 games (conftest)
+    season = [logic.player_points(r, rules) for r in rows]
+    pre_nc = 40 - projections.clutch_fp(rules, 0.5)
+    prior = (10 * pre_nc + sum(season)) / 12                           # no games in Weeks 3–6: the prior alone
+    want = prior + projections.clutch_fp(rules, 0.5)                   # under 3 games: his 3-season clutch
+    assert abs(_entry(cur, A, "pa1")["game_proj"] - want) < 0.06
+
+
+def test_v2_rule():
+    from backend.fantasy_2026_27 import scoring as scoring_mod
+    rules = {"player": scoring_mod.DEFAULT["player"]}
+    inp = {"season": [20.0] * 20, "recent": [30.0] * 10, "n": 20, "pts": 400.0, "clutch": 10.0}
+    c = projections.expected_clutch(inp, 0.4)
+    assert abs(c - (-0.0667 + 0.0278 * 20 + 0.1144 * 0.5 + 0.2558 * 0.4)) < 1e-9
+    pre_nc = 25 - projections.clutch_fp(rules, 0.4)
+    prior = (10 * pre_nc + 400) / 30
+    assert abs(projections.blend_v2(25, inp, rules, 0.4) - (0.7 * prior + 0.3 * 30 + projections.clutch_fp(rules, c))) < 1e-9
+    assert projections.blend_v2(25, None, rules, None) == 25                       # an NBA team, no games: preseason
