@@ -213,7 +213,7 @@ export default function Players() {
   const [win, setWin] = useState("season");
   const [who, setWho] = useState("all");
   const [health, setHealth] = useState("all");
-  const [playedOnly, setPlayedOnly] = useState(true);  // hide players with 0 games in the numbers being shown
+  const [played, setPlayed] = useState("some");  // half: more than half his NBA team's games in the numbers shown; some: 1+; any: incl. 0 GP
   const [pos, setPos] = useState("All");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState({ key: "rk", dir: "asc" });
@@ -337,11 +337,15 @@ export default function Players() {
       .filter(e => healthMatch(health, injuries[e.id]))
       .filter(e => pos === "All" || (pos === "TM" ? e.kind === "nba_team" : e.kind === "player" && (e.position || "").includes(pos)))
       .filter(e => !q || e.name.toLowerCase().includes(q) || teamHits.includes(e.nba_team) || (e.kind === "nba_team" && teamHits.includes(e.id)))
-      .filter(e => !playedOnly || !anyPlayed || e.kind === "nba_team" || (v[e.id]?.gp ?? 0) > 0)
+      .filter(e => {
+        if (played === "any" || !anyPlayed || e.kind === "nba_team") return true;
+        const gp = v[e.id]?.gp ?? 0, tg = v[e.nba_team]?.gp;
+        return played === "half" && tg ? gp > tg / 2 : gp > 0;
+      })
       .map(e => [e, val(e, sort.key)])
       .sort(([a, x], [b, y]) => (x == null ? (y == null ? a.name.localeCompare(b.name) : 1) : y == null ? -1 : sort.dir === "asc" ? x - y : y - x))
       .map(([e]) => e);
-  }, [entities, who, myTeam, health, injuries, playedOnly, pos, search, sort, v, schedByTeam]);
+  }, [entities, who, myTeam, health, injuries, played, pos, search, sort, v, schedByTeam]);
 
   const changeView = k => { setView(k); setSort({ key: "rk", dir: "asc" }); setPage(0); };
   const proj = view === "proj", actual = view === "actual", schedule = view === "schedule";
@@ -432,7 +436,7 @@ export default function Players() {
           </div>
           <div className="pl-tools pl-tools2">
             <Seg options={HEALTH_OPTS} value={health} onChange={k => { setHealth(k); setPage(0); }} />
-            <Seg options={[["played", "Played"], ["any", "Incl. 0 GP"]]} value={playedOnly ? "played" : "any"} onChange={k => { setPlayedOnly(k === "played"); setPage(0); }} />
+            <Seg options={[["half", ">50% GP"], ["some", ">0% GP"], ["any", "Incl. 0 GP"]]} value={played} onChange={k => { setPlayed(k); setPage(0); }} />
             {actual && <span className="pl-win"><Seg options={WINDOWS} value={win} onChange={k => { setWin(k); setSort({ key: "rk", dir: "asc" }); }} /></span>}
           </div>
         </div>
