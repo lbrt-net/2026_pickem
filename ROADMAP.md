@@ -2,6 +2,16 @@
 
 The plan of attack, decisions made, and decisions still open. Update this file as things land.
 
+## TODO tomorrow: database cleanup (deferred 2026-11-30)
+Extra live snapshots from the second copy (Nov 23–30, ~2x rows per game minute in nba_live_snapshots) are still in the
+table. One-time cleanup, run by the commissioner in the Railway console: backup first, `df -h` check, small batches,
+CHECKPOINT between (see the disk TODO below). Never in startup code.
+
+## Logo (branch logo-wip, 2026-11-30)
+Waiting on the artist's real SVGs (the current files are PNGs inside SVG). Branch logo-wip has the work: top bar logo
+1 in white + soft orange glow, tab/home-screen icon = main tree, landing page = logo 2 + four tiles (phone-ready).
+Swap in the new files there, then merge into fantasy-rebuild.
+
 ## TODO FIRST: every background job safe with two app copies (2026-11-30)
 From the Nov 23 deploy until the 2026-11-30 crash, a second full copy of the app ran (cause unknown — not a settings
 change, nothing on the Mac). Every timer job ran twice. Doubled: nba_injury_events (298 extra, fixed: unique rule +
