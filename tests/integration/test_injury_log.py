@@ -110,3 +110,20 @@ def test_two_copies_of_the_same_sync_save_each_change_once(league):
         cur.execute("INSERT INTO nba_injuries (player_id, name, status) VALUES ('pa1', 'pa1', 'Out') ON CONFLICT DO NOTHING")
     cur.execute("SELECT count(*) AS n FROM nba_injuries WHERE player_id = 'pa1'")
     assert cur.fetchone()["n"] == 1
+
+
+def test_a_writer_that_sends_no_slot_still_cant_save_a_change_twice(league):
+    """Older code (or anything else) that inserts without a slot gets one by default, so the same change saved twice
+    within 5 minutes is refused (2026-11-30: slot-less rows from a stray copy slipped past the rule)."""
+    import psycopg2
+    cur = league.cur
+    sql = """INSERT INTO nba_injury_events (player_id, name, team, kind, status) VALUES ('pa1', 'pa1', 'BOS', 'listed', 'Out')"""
+    cur.execute("SAVEPOINT s"); cur.execute(sql)
+    try:
+        cur.execute(sql)
+        raise AssertionError("second slot-less insert was saved")
+    except psycopg2.errors.UniqueViolation:
+        cur.execute("ROLLBACK TO SAVEPOINT s"); cur.execute(sql)   # the first one alone is fine
+    cur.execute("SELECT count(*) AS n, count(slot) AS with_slot FROM nba_injury_events WHERE player_id = 'pa1'")
+    r = cur.fetchone()
+    assert (r["n"], r["with_slot"]) == (1, 1)

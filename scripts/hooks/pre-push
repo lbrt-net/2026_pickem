@@ -1,0 +1,10 @@
+#!/bin/sh
+# Refuse any push to main: main deploys pickem.lbrt.net, which shares the live database (2026-11-30).
+# Install: cp scripts/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: pushes to main are blocked (main deploys pickem.lbrt.net on the live database). Push fantasy-rebuild." >&2
+    exit 1
+  fi
+done
+exit 0

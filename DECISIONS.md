@@ -474,10 +474,13 @@ with the new one and logs every change for pool players: newly listed, status ch
 moved, or cleared (off the report). Comment-only edits aren't logged. Syncs run (Mondays
 every 15 minutes 7 AM–11 PM, other days noon and 4 PM plus 6 PM and 8 PM on game days (2026-10-31), every day 1 AM Central); each row
 shows the fantasy team that has the player now (FA if nobody). History starts 2026-10-30 — ESPN keeps no history, and players already on the report then get no row (commissioner: no backfill).
-Each change is saved once (2026-11-30): from Nov 23 two copies of the app ran every sync at the same moment and both
-saved every change (298 extra rows, every player on the current list twice). The same change in the same 5-minute
-slot is one row (unique index); the extras were deleted at startup, first copy kept; a later repeat is a real change.
-*Protected by:* `test_injury_log.py::test_two_copies_of_the_same_sync_save_each_change_once`.
+Each change is saved once (2026-11-30): from Nov 23 a second copy of the app (pickem.lbrt.net, redeployed from main
+by a mistaken push) ran every sync alongside the real one, and both saved every change (298 extra rows, every player
+on the current list twice). The same change in the same 5-minute slot is one row (unique index); a writer that sends
+no slot gets one by default. The extras were deleted once (2026-11-30); startup code never rewrites rows. A later
+repeat is a real change.
+*Protected by:* `test_injury_log.py::test_two_copies_of_the_same_sync_save_each_change_once`,
+`::test_a_writer_that_sends_no_slot_still_cant_save_a_change_twice`.
 Only what matters by default: every status (the red-dot filter = Out / Out For Season / Suspension, yellow dot =
 Day-To-Day; a change between them counts for both) and players at 15+ MPG and 20+ AVG. The filter and the MPG / AVG
 columns are the same number: this season's actual once he has 4+ games, else his projection (italic) (2026-11-17: the
