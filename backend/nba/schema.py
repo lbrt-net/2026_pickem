@@ -308,14 +308,18 @@ def init_schema() -> None:
             # rounded down to 5 minutes; the same change in the same slot is one change. Extra copies already saved
             # are deleted (the first one stays); the same change in a later sync is a real repeat and stays.
             cur.execute("ALTER TABLE nba_injury_events ADD COLUMN IF NOT EXISTS slot TIMESTAMPTZ")
-            cur.execute("UPDATE nba_injury_events SET slot = date_bin('5 minutes', at, TIMESTAMPTZ '2000-01-01') WHERE slot IS NULL")
+            # Delete the copies BEFORE filling in empty slots: a row saved without a slot (an app copy still on older
+            # code) that repeats a change would collide with it on the unique index and crash startup (2026-11-30).
             cur.execute("""
                 DELETE FROM nba_injury_events e USING nba_injury_events f
-                WHERE f.id < e.id AND f.slot = e.slot AND f.kind = e.kind
+                WHERE f.id < e.id AND f.kind = e.kind
+                  AND COALESCE(f.slot, date_bin('5 minutes', f.at, TIMESTAMPTZ '2000-01-01'))
+                    = COALESCE(e.slot, date_bin('5 minutes', e.at, TIMESTAMPTZ '2000-01-01'))
                   AND COALESCE(f.player_id, f.name) = COALESCE(e.player_id, e.name)
                   AND f.status IS NOT DISTINCT FROM e.status AND f.prev_status IS NOT DISTINCT FROM e.prev_status
                   AND f.return_date IS NOT DISTINCT FROM e.return_date AND f.prev_return IS NOT DISTINCT FROM e.prev_return
             """)
+            cur.execute("UPDATE nba_injury_events SET slot = date_bin('5 minutes', at, TIMESTAMPTZ '2000-01-01') WHERE slot IS NULL")
             cur.execute("""
                 CREATE UNIQUE INDEX IF NOT EXISTS nba_injury_events_once ON nba_injury_events
                     (COALESCE(player_id, name), kind, COALESCE(status, ''), COALESCE(prev_status, ''),
