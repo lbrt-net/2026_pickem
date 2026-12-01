@@ -14,6 +14,7 @@ new folder in the repo root, then rebuild from the new Logo_1 / Logo_2 SVGs the 
 drawing), `lbrt-wordmark-small.svg` (× 0.65, for the ~90 px top bar: full weight closes the double-line gaps under
 ~200 px), and the tab / home-screen icons from the main tree. Gold, rim and halo are theme tokens (--logo-*); the
 SVG is only the shape.
+**Also do with the final files:** try different colours in the bonsai (commissioner's request, 2026-11-30) and show options.
 
 ## TODO FIRST: every background job safe with two app copies (2026-11-30)
 From the Nov 23 deploy until the 2026-11-30 crash, a second full copy of the app ran (cause unknown — not a settings
