@@ -5,6 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Read `ROADMAP.md` first** — the fantasy 2026-27 plan, what's done, and open decisions. Update it when work lands.
 **Read `DECISIONS.md` before changing behavior** — every ruling with its date and the check that protects it. Changing a decision = edit its entry and its check in the same commit.
 **Checks:** `pytest` (rules; `tests/integration` needs `scripts/test_db.sh start` + `TEST_DATABASE_URL`), run on every push by GitHub Actions; Railway waits for them. After deploys: `SSL_CERT_FILE=$(python3 -c "import certifi;print(certifi.where())") python3 scripts/check_site.py` (without the certificate path, macOS Python fails every request as HTTP 0).
+**Unknown cause / crash:**
+- Anything unexplained: say "cause unknown", anchor the start time, build a timeline from every source (transcripts, `git log --all`, deploys, anything on the same DB), suspect my own actions first, check the whole system for other symptoms, and fix only once the cause is known.
+- A crashed deploy: fix that deploy fast from the diff of everything that runs at startup since the last good boot. Never roll back without asking the commissioner; a rollback loses data.
+- Push only to `fantasy-rebuild`. `main` deploys pickem.lbrt.net, which uses the same database.
 **Read `DATA.md` before adding anything that shows a player's team / position / projection / owner / draft pick** — one source per fact, and the check that proves every page agrees.
 **Read `NIGHTLY.md` before touching NBA data loaders** — the overnight box score + play-by-play job (design; what the site needs, from where, in what order).
 **`CLEARED.md`** tracks which pages/variants the commissioner has tested and signed off on. Only the user clears items; un-check an item when a change touches it.
