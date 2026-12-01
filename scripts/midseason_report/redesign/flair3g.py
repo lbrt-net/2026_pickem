@@ -26,7 +26,7 @@ FL = '''
 .r.win .rk{color:#fff;opacity:.95}
 .r.win .v span{border-top-color:var(--nc)!important;border-top-width:3px!important}
 /* band: plain ink, no tint */
-.ctx{background:#14161b!important;border-bottom:0!important}
+.ctx{background:#14161b!important;border-bottom:1px solid var(--surface-3)!important}
 .ctx:before{background:var(--nc,#552583)!important}
 /* runners-up: headshot on its own NBA-color slab with a slant */
 .r:not(.win){background:var(--ink)!important}
