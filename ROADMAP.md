@@ -14,7 +14,7 @@ new folder in the repo root, then rebuild from the new Logo_1 / Logo_2 SVGs the 
 drawing), `lbrt-wordmark-small.svg` (× 0.65, for the ~90 px top bar: full weight closes the double-line gaps under
 ~200 px), and the tab / home-screen icons from the main tree. Gold, rim and halo are theme tokens (--logo-*); the
 SVG is only the shape.
-**Also do with the final files:** try different colours in the bonsai (commissioner's request, 2026-11-30) and show options.
+**Also do with the final files:** try different colours in the bonsai (commissioner's request, 2026-11-30) and show options. Theme inspiration: the Pablo Torre Finds Out cover — black ground, neon line art in several colours at once (red, blue, green, cyan, magenta wireframes), the title in glowing yellow. The retro colours are what he wants to explore. So try the bonsai's rings / branches in separate retro neon colours with LBRT staying yellow-gold, not just one gold. Plus a white version. Glow: don't default to a plain neon blur. He likes the artist's own treatment (a pale-to-deep gradient sheen per colour, thin dark rim, faint warm halo), so try the retro colours done that way, and vary how the glow is done.
 
 ## TODO FIRST: every background job safe with two app copies (2026-11-30)
 From the Nov 23 deploy until the 2026-11-30 crash, a second full copy of the app ran (cause unknown — not a settings
