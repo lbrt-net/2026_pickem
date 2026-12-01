@@ -34,7 +34,11 @@ top = r['bench'][:3]; w = top[0]
 bid, sid = BY[w['bench']], BY[w['start']]; kb, ks = kof(bid), kof(sid)
 PC = {x['entity_id']: x for x in json.load(open(f"{W2}/projcheck_w{w['week']}.json"))['rows']}  # saved before the week's first game
 pj = (PC.get(bid) or {}).get('projected')  # None when the projection check couldn't be read
-fn, _, ln = w['bench'].rpartition(' ')
+def split_name(n):  # (first, last), keeping a suffix with the last name: Michael Porter Jr. -> (Michael, Porter Jr.)
+    w = n.split(' ')
+    k = 2 if len(w) > 2 and w[-1].rstrip('.').lower() in ('jr', 'sr', 'ii', 'iii', 'iv') else 1
+    return ' '.join(w[:-k]), ' '.join(w[-k:])
+fn, ln = split_name(w['bench'])
 res = f"lost by {abs(w['margin']):.1f}" if w['margin'] < 0 else f"won by {w['margin']:.1f}"
 band = (f'<div class="h2h">'
         f'<div class="side"><span class="bchd"><span class="sk md" style="--tc:{kb["panel"]};--ac:{kb["accent"]}"><img src="{hs(bid)}"></span><b>benched</b></span>'

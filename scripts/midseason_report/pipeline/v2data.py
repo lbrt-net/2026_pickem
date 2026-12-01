@@ -27,7 +27,8 @@ for w in WEEKS:
         for e in t['entries']:
             if e['kind'] != 'player' or not e.get('games_done'): continue
             if e.get('breakdown') and e.get('week_score') is not None:
-                wk.setdefault(e['id'], {})[w] = (e['week_score'], e['breakdown'])
+                b = dict(e['breakdown']); b.setdefault('blkd', round(e['week_score'] - sum(b.values()), 2))  # blocked shots: scored, not in the breakdown
+                wk.setdefault(e['id'], {})[w] = (e['week_score'], b)
             if e['slot'] == 'BENCH' and e.get('week_score'):
                 bench.setdefault((tid, e['id']), {})[w] = e['week_score']
             elif e['slot'] != 'IR' and e.get('week_score'):

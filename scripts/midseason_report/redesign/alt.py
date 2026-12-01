@@ -33,7 +33,8 @@ for w in __import__('json').loads(__import__('os').environ.get('MS_WEEKS', '[1, 
         for e in t['entries']:
             if e['kind'] == 'player' and e.get('games_done') and e.get('breakdown') and e.get('week_score') is not None:
                 a = agg.setdefault(e['id'], {})
-                for k, _, _ in CATS: a[k] = a.get(k, 0) + e['breakdown'].get(k, 0)
+                b = dict(e['breakdown']); b.setdefault('blkd', round(e['week_score'] - sum(b.values()), 2))  # blocked shots: scored, not in the breakdown
+                for k, _, _ in CATS: a[k] = a.get(k, 0) + b.get(k, 0)
 top = r['mvp'][G][:3]; win = top[0]; me = agg[win['id']]
 pc = next(s for s in json.load(open(f'{W2}/page_{win["id"]}.json'))['seasons'] if s['season'] == "'27")['pct']
 def own(tid, cls='own'):

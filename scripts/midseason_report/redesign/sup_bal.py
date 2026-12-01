@@ -1,6 +1,10 @@
 # sup_bal.py S KIND -> m_sup_{KIND}.html : One-man team (KIND=one) / Most balanced (KIND=bal), in the superlative look
 # A team award: the winner's sticker is the team's picture; the band shows each week's top scorer and his share.
 import json, os, sys
+def split_name(n):  # (first, last), keeping a suffix with the last name: Michael Porter Jr. -> (Michael, Porter Jr.)
+    w = n.split(' ')
+    k = 2 if len(w) > 2 and w[-1].rstrip('.').lower() in ('jr', 'sr', 'ii', 'iii', 'iv') else 1
+    return ' '.join(w[:-k]), ' '.join(w[-k:])
 def tfs(n):  # a long single word (SilverSephiroth) shrinks to fit beside the big numbers
     L = max(len(x) for x in str(n).split() or ['']); return '' if L <= 9 else f' style="font-size:{max(24, min(40, round(230 / (0.52 * L))))}px"'
 S = sys.argv[1]; KIND = sys.argv[2] if len(sys.argv) > 2 else 'one'
@@ -36,12 +40,12 @@ def bright(c, need=125):  # dull (grayish) or very dark team colors get lifted t
 SLICE = bright(tcol(tid))
 cols = ''
 for x in w['weeks']:
-    pid = BY.get(x['name']); last = x['name'].rpartition(' ')[2] or x['name']
+    pid = BY.get(x['name']); last = split_name(x['name'])[1] or x['name']
     if pid in kit:  # an NBA team slot: its logo
         import base64
         lg = base64.b64encode(open(f'{HERE}/kit/{kit[pid]["logo"]}', 'rb').read()).decode()
         face = f'<span class="tsk xs" style="--tc:{lift(kit[pid]["field"])}"><img class="lg" src="data:image/svg+xml;base64,{lg}"></span>'
-        last = x['name'].rpartition(' ')[2]
+        last = split_name(x['name'])[1]
     else:
         face = f'<span class="fc" style="--tc:{kpanel(pid)}"><img src="{hs(pid)}"></span>' if pid else '<span class="fc"></span>'
     sh = x['share']

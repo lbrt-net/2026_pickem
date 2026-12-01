@@ -16,10 +16,14 @@ for w in WEEKS:
         for e in t['entries']:
             if e['kind']=='player' and e.get('games_done') and e.get('breakdown') and e.get('week_score') is not None:
                 a = agg.setdefault(e['id'], {})
-                for k, _, _ in CATS: a[k] = a.get(k, 0) + e['breakdown'].get(k, 0)
+                b = dict(e['breakdown']); b.setdefault('blkd', round(e['week_score'] - sum(b.values()), 2))  # blocked shots: scored, not in the breakdown
+                for k, _, _ in CATS: a[k] = a.get(k, 0) + b.get(k, 0)
 win = r['sixth'][0] if GROUP == 'Sixth man' else r['rookie'][0] if ROOK else r['mip'][0] if MIP else r['mvp'][GROUP][0]; me = agg.get(win['id'], {}); tc = T.get(win['team'] or '', {}).get('color', '#30363d')
+if not me:  # never in a lineup in the report's weeks (a free-agent rookie): his season points per category from his player page
+    _pg = next(s for s in json.load(open(f'{W2}/page_{win["id"]}.json'))['seasons'] if s['season'] == "'27")
+    me = {k: round(_pg['cat'].get(k, 0) * _pg['gp'], 1) for k, _, _ in CATS}
 def rank(k):  # by raw count, most first
-    v = sorted((a.get(k,0) for a in agg.values()), reverse=True); return v.index(me.get(k,0)) + 1
+    return sum(a.get(k,0) > me.get(k,0) for a in agg.values()) + 1
 ordn = lambda n: f"{n}{'th' if 10<=n%100<=20 else {1:'st',2:'nd',3:'rd'}.get(n%10,'th')}"
 cells = [(lab, round(me.get(k,0)/pt), me.get(k,0), rank(k)) for k, lab, pt in CATS]
 fmt = lambda v: ("+" if v > 0 else "−" if v < 0 else "") + f"{abs(v):g}"
