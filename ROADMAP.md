@@ -7,10 +7,13 @@ Extra live snapshots from the second copy (Nov 23–30, ~2x rows per game minute
 table. One-time cleanup, run by the commissioner in the Railway console: backup first, `df -h` check, small batches,
 CHECKPOINT between (see the disk TODO below). Never in startup code.
 
-## Logo (branch logo-wip, 2026-11-30)
-Waiting on the artist's real SVGs (the current files are PNGs inside SVG). Branch logo-wip has the work: top bar logo
-1 in white + soft orange glow, tab/home-screen icon = main tree, landing page = logo 2 + four tiles (phone-ready).
-Swap in the new files there, then merge into fantasy-rebuild.
+## Logo (live 2026-11-30, interim files)
+Live from the artist's interim vector files (LBRT_Logo_12-1-26/); final SVGs are coming. To swap them in: drop the
+new folder in the repo root, then rebuild from the new Logo_1 / Logo_2 SVGs the same way —
+`frontend/public/brand/lbrt-wordmark.svg` and `lbrt-logo.svg` (stroke white, line widths × 0.95, viewBox fitted to the
+drawing), `lbrt-wordmark-small.svg` (× 0.65, for the ~90 px top bar: full weight closes the double-line gaps under
+~200 px), and the tab / home-screen icons from the main tree. Gold, rim and halo are theme tokens (--logo-*); the
+SVG is only the shape.
 
 ## TODO FIRST: every background job safe with two app copies (2026-11-30)
 From the Nov 23 deploy until the 2026-11-30 crash, a second full copy of the app ran (cause unknown — not a settings
