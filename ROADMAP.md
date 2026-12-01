@@ -2,6 +2,16 @@
 
 The plan of attack, decisions made, and decisions still open. Update this file as things land.
 
+## TODO FIRST: every background job safe with two app copies (2026-11-30)
+From the Nov 23 deploy until the 2026-11-30 crash, a second full copy of the app ran (cause unknown — not a settings
+change, nothing on the Mac). Every timer job ran twice. Doubled: nba_injury_events (298 extra, fixed: unique rule +
+ON CONFLICT) and nba_live_snapshots (~2x rows per game minute since 11-23, NOT fixed, extras still in the table).
+Clean (one row per thing, or one-at-a-time lock): rosters, lineups, transactions, waivers, projections, box scores,
+schedule sync, nightly. **To do:** make every job that writes on its own correct with two copies running — live
+snapshots (live.py insert), lineup locks, live pull, feed probe, mid-season live rebuild, snapshots — by one-row-per-thing
+or a one-at-a-time lock. Prove it by running two copies at once against a backup copy (never live). No row-rewriting
+cleanup in startup code (that crashed the site 2026-11-30); one-time cleanups run once, by the commissioner.
+
 ## TODO mid-December: database disk (2026-11-27)
 The Railway volume is capped at 500 MB (434 MB usable) and won't be raised. 2026-11-27, after compacting nba_live_raw,
 nba_shot_charts and nba_player_games: 143 MB free. It shrinks ~4 MB per game night, almost all nba_live_snapshots
