@@ -17,7 +17,7 @@
 .main-nav-home-block {
   display: flex;
   align-items: stretch;
-  padding: 0 40px 0 0;
+  padding: 0 20px 0 0;  /* the 18px slant + a hair: the logo sits right up to the stripe */
   background: var(--surface-2);
   clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
 }
@@ -33,13 +33,14 @@
 .main-nav-home {
   display: flex;
   align-items: center;
-  padding-left: 24px;
+  padding-left: 18px;
   font-size: 24px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-decoration: none;
 }
 .main-nav-menu + .main-nav-home { padding-left: 4px; }
+.main-nav-logo { display: block; height: 46px; width: auto; }  /* image includes its glow: strokes ~39px of the 52px bar */
 
 /* Product sidebar as a drawer under the bar, hidden until the menu opens it. */
 .main-nav-drawer {

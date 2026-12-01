@@ -1,29 +1,20 @@
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import MainNav from "../components/shared/MainNav";
 import "../landing.css";
 
-export default function LandingPage() {
-  const navigate = useNavigate();
+const PLACES = [["/fantasy", "Fantasy"], ["/pickem", "Pick'em"], ["/stats/nba", "Stats"], ["/account", "User"]];
 
+// Site home: the full logo, then one tile per product (a row on desktop, stacked full width on phones).
+export default function LandingPage() {
   return (
     <>
-    <MainNav />
-    <div className="landing">
-      <div className="landing-buttons">
-        <button className="landing-btn" onClick={() => navigate("/pickem")}>
-          Pickem
-        </button>
-        <button className="landing-btn" onClick={() => navigate("/fantasy")}>
-          Fantasy
-        </button>
-        <button className="landing-btn" onClick={() => navigate("/stats/nba")}>
-          Stats
-        </button>
-        <button className="landing-btn" onClick={() => navigate("/account")}>
-          User
-        </button>
-      </div>
-    </div>
+      <MainNav />
+      <main className="landing">
+        <img className="landing-logo" src="/brand/lbrt-logo.png" alt="LBRT" width="1228" height="963" />
+        <nav className="landing-tiles" aria-label="Sections">
+          {PLACES.map(([to, name]) => <Link key={to} to={to} className="landing-tile">{name}</Link>)}
+        </nav>
+      </main>
     </>
   );
 }
