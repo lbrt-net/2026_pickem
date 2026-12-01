@@ -303,6 +303,12 @@ async def midseason_live_forever() -> None:
 def start() -> asyncio.Task | None:
     if os.environ.get("NBA_SYNC_DISABLED") == "1":
         return None
+    # Only the fantasy-rebuild deploy runs background jobs (2026-11-30): pushes to main by mistake (Nov 23–25) started a
+    # second copy of the app from main that ran every job twice. Any copy built from another branch serves pages only.
+    branch = os.environ.get("RAILWAY_GIT_BRANCH")
+    if branch and branch != "fantasy-rebuild":
+        log.warning("background jobs off: deployed from branch %s, not fantasy-rebuild", branch)
+        return None
     _keep.append(asyncio.create_task(injuries_forever()))  # hold a reference so the task isn't collected
     _keep.append(asyncio.create_task(locks_forever()))
     _keep.append(asyncio.create_task(live_forever()))
