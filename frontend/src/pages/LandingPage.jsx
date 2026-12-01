@@ -10,7 +10,7 @@ export default function LandingPage() {
     <>
       <MainNav />
       <main className="landing">
-        <span className="brand-mark brand-logo landing-logo" role="img" aria-label="LBRT"><span /></span>
+        <img className="landing-logo" src="/brand/lbrt-logo.svg" alt="LBRT" />
         <nav className="landing-tiles" aria-label="Sections">
           {PLACES.map(([to, name]) => <Link key={to} to={to} className="landing-tile">{name}</Link>)}
         </nav>

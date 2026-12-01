@@ -40,27 +40,9 @@
   text-decoration: none;
 }
 .main-nav-menu + .main-nav-home { padding-left: 4px; }
-.main-nav-logo { height: 40px; width: auto; }
-
-/* The LBRT logo (2026-11-30): the artist's vector drawing (5% thinner lines) used as a mask over the metallic gold
-   gradient, with the thin dark rust rim and a faint warm halo. Colours are theme tokens. */
-.brand-mark {
-  display: block;
-  filter: drop-shadow(0 0 0.6px var(--logo-rim)) drop-shadow(0 0 0.6px var(--logo-rim)) drop-shadow(0 0 3px var(--logo-halo));
-}
-.brand-mark > span {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, var(--logo-gold-from), var(--logo-gold-mid) 45%, var(--logo-gold-to));
-  -webkit-mask: var(--logo-src) center / contain no-repeat;
-  mask: var(--logo-src) center / contain no-repeat;
-}
-.brand-wordmark { --logo-src: url(/brand/lbrt-wordmark.svg); aspect-ratio: 4540 / 2008; }
-/* Under ~200 px wide the artist's line weight closes the gaps between the double lines; 0.65 keeps them open
-   (measured 48–1024 px, 2026-11-30). The top bar's logo is ~90 px wide. */
-.brand-wordmark.small { --logo-src: url(/brand/lbrt-wordmark-small.svg); filter: drop-shadow(0 0 0.4px var(--logo-rim)); }  /* thin lines: the full rim + halo swamps the gold */
-.brand-logo { --logo-src: url(/brand/lbrt-logo.svg); aspect-ratio: 4614 / 3635; }
+.main-nav-logo { display: block; height: 40px; width: auto; }
+/* The LBRT logo (2026-12-01): the artist's vector drawing with his metal finish (gold sheen, orange hairline, rust band)
+   baked into the SVG files in /brand. Top bar: plain gold at 0.65 line weight; landing page: RGB rings at 0.85. */
 
 /* Product sidebar as a drawer under the bar, hidden until the menu opens it. */
 .main-nav-drawer {
