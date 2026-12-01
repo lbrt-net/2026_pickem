@@ -29,6 +29,11 @@
   --slot-empty:      #26282c;
   --slot-empty-edge: #44474d;
   --led-on:          #ffbf2e;
+  --logo-gold-from:  #e3ce7e;  /* site logo: the artist's metallic gold, pale left → deep right (2026-11-30) */
+  --logo-gold-mid:   #e9cb66;
+  --logo-gold-to:    #e7b60a;
+  --logo-rim:        #89421e;  /* its thin dark rust outline */
+  --logo-halo:       color-mix(in srgb, #b95f0e 45%, transparent);
   --live-text:       color-mix(in srgb, var(--accent) 38%, var(--text));  /* a game in progress (clock + score): light orange, ties to the live dot */
   --led-red:         #ff4b3e;
   --led-off:         color-mix(in srgb, var(--text) 9%, transparent);

@@ -95,7 +95,7 @@ export default function MainNav({ seasonOptions, currentSeason, onSeasonChange, 
               </svg>
             </button>
           )}
-          <Link to="/" className="main-nav-home">LBRT</Link>
+          <Link to="/" className="main-nav-home" aria-label="LBRT home"><span className="brand-mark brand-wordmark small main-nav-logo" role="img" aria-label="LBRT"><span /></span></Link>
         </div>
         <span className="main-nav-stripe" aria-hidden="true" />
 
