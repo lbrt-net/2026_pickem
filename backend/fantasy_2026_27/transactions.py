@@ -432,14 +432,17 @@ def _missed(games: list, played: set, r) -> dict:
     of the season when out for the season); None for Day-To-Day, cleared, back already, or no return date. Total out =
     missed + sat_since + will_miss (2026-10-30: the whole stint, not just what's ahead)."""
     day = r["asof"]
+    # played a game on the change's own day (listed after the game, Haliburton 12/1): that game ended the old run,
+    # so nothing before it counts and the new run starts with his next game (2026-12-04, commissioner)
+    played_today = any(gid in played for d, gid, f in games if d == day and f)
     missed = 0
-    for _, gid, _ in reversed([g for g in games if g[0] < day and g[2]]):
+    for _, gid, _ in ([] if played_today else reversed([g for g in games if g[0] < day and g[2]])):
         if gid in played:
             break
         missed += 1
     sat, back = 0, False
     if r["kind"] != "cleared":
-        for _, gid, _ in [g for g in games if g[0] >= day and g[2]]:
+        for _, gid, _ in [g for g in games if (g[0] > day if played_today else g[0] >= day) and g[2]]:
             if gid in played:
                 back = True
                 break
