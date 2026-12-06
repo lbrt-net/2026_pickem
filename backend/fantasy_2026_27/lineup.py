@@ -58,6 +58,37 @@ def _emp_q(hist: list, n: int, floor: float | None) -> list:
     return out
 
 
+_TEAM_SHAPE: dict = {}  # (season, day, rules) → league-wide team-game residuals (built once a day)
+
+
+def team_shape(cur, season: str, today, rules) -> list:
+    """How far an NBA team's game lands from its own average, every team-game in the league this season and the 3
+    before (2026-12-05, commissioner): no bell curve and no 22-game sample — the real spread, skew and the +30 for
+    holding a team under 100 (with the paint, turnover and rebound parts that come with it) all come straight from
+    the games."""
+    import json as _json
+    key = (season, today, _json.dumps(rules.get("team"), sort_keys=True, default=str))
+    if key in _TEAM_SHAPE:
+        return _TEAM_SHAPE[key]
+    seasons, s_ = [season], season
+    for _ in range(3):
+        s_ = _prev_season(s_)
+        seasons.append(s_)
+    cur.execute("""SELECT game_id, season, home_team, away_team, home_score, away_score FROM nba_games
+                   WHERE season = ANY(%s) AND game_type = 'regular' AND status = 'final' AND missing_since IS NULL
+                     AND home_score IS NOT NULL AND away_score IS NOT NULL""", (seasons,))
+    gs = cur.fetchall()
+    tx = scoring_mod.team_extras(cur, [g["game_id"] for g in gs])
+    by = {}
+    for g in gs:
+        for t, mine, theirs in ((g["home_team"], g["home_score"], g["away_score"]), (g["away_team"], g["away_score"], g["home_score"])):
+            by.setdefault((g["season"], t), []).append(team_game_points(mine > theirs, mine, theirs, rules, tx.get((g["game_id"], t))))
+    res = sorted(x - sum(v) / len(v) for v in by.values() if len(v) >= 10 for x in v)
+    _TEAM_SHAPE.clear()
+    _TEAM_SHAPE[key] = res
+    return res
+
+
 def first_lock(cur, season: str, w: dict | None, replay: bool = False) -> dict | None:
     """When rosters league-wide start locking week w: 5 min before its first game of any team. The one lock time for
     every countdown (Home, Roster, Players)."""
@@ -1101,9 +1132,11 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                         proj = expected_best(hist, remaining - 1, floor) if remaining > 1 else floor
                         pvar = _hist_var(hist, remaining - 1, None, floor, pq)
                 else:
-                    proj = expected_best(hist, remaining, week_score) if remaining else week_score
-                    pvar = _hist_var(hist, remaining, None, week_score)
-                    pq = _emp_q(hist, remaining, week_score)
+                    shape = team_shape(cur, season, today, rules) if remaining and game_proj is not None else []
+                    pool = [game_proj + r for r in shape] or hist  # its number + the league's real game-to-game spread
+                    proj = expected_best(pool, remaining, week_score) if remaining else week_score
+                    pq = _emp_q(pool, remaining, week_score)
+                    pvar = (sum(x * x for x in pq) / len(pq) - (sum(pq) / len(pq)) ** 2) if pq else 0.0
             else:  # summed: what's in + the average for each game left
                 proj = (week_score or 0.0) + avg * remaining if (remaining or week_score is not None) else None
                 pvar = remaining * (sum((x - avg) ** 2 for x in hist) / len(hist)) if hist else 0.0

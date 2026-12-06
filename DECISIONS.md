@@ -400,8 +400,10 @@ against healthy games played. *Protected by:* `test_play_prob.py::test_a_game_cu
 **2026-12-05 · The win chance reads each week's real shape, not a bell curve.** A week still to play is a floor (the best
 game so far) plus a long upper tail, so each starter hands over 100 quantiles of his week (`projections.week_dist`
 out_q) and the matchup is played out from them (4,000 runs, fixed seed); a starter without them keeps the normal curve.
-NBA teams' tails come from their own games (`lineup._emp_q`): holding a team under 100 is +30 and comes with the other
-defensive parts, so it's basically the only way to 35+. Commissioner: Rockets needing 38+ in their last game read 0.7%
+NBA teams: the team's number plus how far every team-game in the league (this season and the 3 before) landed from
+that team's average (`lineup.team_shape`) — no bell curve, no 22-game sample; holding a team under 100 is +30 and
+comes with the other defensive parts, so it's basically the only way to 35+ (2026-27 so far: SD 11.4, 12% of games
+15+ over the team's average vs 7% 15+ under). Commissioner: Rockets needing 38+ in their last game read 0.7%
 — "entirely plausible and NOT < 1%".
 *Protected by:* `tests/test_winprob_shape.py`.
 
