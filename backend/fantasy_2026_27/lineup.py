@@ -62,16 +62,16 @@ _TEAM_SHAPE: dict = {}  # (season, day, rules) → league-wide team-game residua
 
 
 def team_shape(cur, season: str, today, rules) -> list:
-    """How far an NBA team's game lands from its own average, every team-game in the league this season and the 3
-    before (2026-12-05, commissioner): no bell curve and no 22-game sample — the real spread, skew and the +30 for
+    """How far an NBA team's game lands from its own season average, every team-game in the league over the 3 finished
+    seasons before this one (2026-12-05, commissioner): no bell curve and no 22-game sample — the real spread, skew and the +30 for
     holding a team under 100 (with the paint, turnover and rebound parts that come with it) all come straight from
     the games."""
     import json as _json
     key = (season, today, _json.dumps(rules.get("team"), sort_keys=True, default=str))
     if key in _TEAM_SHAPE:
         return _TEAM_SHAPE[key]
-    seasons, s_ = [season], season
-    for _ in range(3):
+    seasons, s_ = [], season  # finished seasons only: a part-season average (20 games) is itself noisy and
+    for _ in range(3):        # pulls every game toward it, so the spread around it reads too narrow
         s_ = _prev_season(s_)
         seasons.append(s_)
     cur.execute("""SELECT game_id, season, home_team, away_team, home_score, away_score FROM nba_games
