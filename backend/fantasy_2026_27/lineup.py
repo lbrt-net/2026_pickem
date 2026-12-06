@@ -58,35 +58,123 @@ def _emp_q(hist: list, n: int, floor: float | None) -> list:
     return out
 
 
-_TEAM_SHAPE: dict = {}  # (season, day, rules) → league-wide team-game residuals (built once a day)
+_TEAM_STATS: dict = {}  # (season, day) → every team-game's stat line, this season and the 3 finished before
+TEAM_STATS = ("pts", "pts_allowed", "fb_pts_allowed", "paint_pts_allowed", "tov_forced", "shot_clock_forced", "dreb_margin")
+# Levers (2026-12-05, commissioner) — how much this season counts:
+TEAM_PRIOR_GAMES = 20     # a team's stat averages: its prior is worth this many games against its games this season
+TEAM_SPREAD_GAMES = 60    # its spread (how much each stat swings and how they move together): the league's 3 finished
+                          # seasons are worth this many games against the team's own games this season
+TEAM_DRAWS = 20000
+_TEAM_COV: dict = {}
+_TEAM_DIST: dict = {}  # (season, day, team, rules) → its game distribution (built once a day)
 
 
-def team_shape(cur, season: str, today, rules) -> list:
-    """How far an NBA team's game lands from its own season average, every team-game in the league over the 3 finished
-    seasons before this one (2026-12-05, commissioner): no bell curve and no 22-game sample — the real spread, skew and the +30 for
-    holding a team under 100 (with the paint, turnover and rebound parts that come with it) all come straight from
-    the games."""
-    import json as _json
-    key = (season, today, _json.dumps(rules.get("team"), sort_keys=True, default=str))
-    if key in _TEAM_SHAPE:
-        return _TEAM_SHAPE[key]
-    seasons, s_ = [], season  # finished seasons only: a part-season average (20 games) is itself noisy and
-    for _ in range(3):        # pulls every game toward it, so the spread around it reads too narrow
+def _team_stats(cur, season: str, today) -> tuple:
+    """(rows, seasons): every team-game as (team, season, {stat: value}) — this season and the 3 finished before."""
+    key = (season, today)
+    if key in _TEAM_STATS:
+        return _TEAM_STATS[key]
+    seasons, s_ = [season], season
+    for _ in range(3):
         s_ = _prev_season(s_)
         seasons.append(s_)
     cur.execute("""SELECT game_id, season, home_team, away_team, home_score, away_score FROM nba_games
                    WHERE season = ANY(%s) AND game_type = 'regular' AND status = 'final' AND missing_since IS NULL
-                     AND home_score IS NOT NULL AND away_score IS NOT NULL""", (seasons,))
+                     AND home_score IS NOT NULL AND away_score IS NOT NULL AND game_date <= %s""", (seasons, today))
     gs = cur.fetchall()
     tx = scoring_mod.team_extras(cur, [g["game_id"] for g in gs])
-    by = {}
+    rows = []
     for g in gs:
         for t, mine, theirs in ((g["home_team"], g["home_score"], g["away_score"]), (g["away_team"], g["away_score"], g["home_score"])):
-            by.setdefault((g["season"], t), []).append(team_game_points(mine > theirs, mine, theirs, rules, tx.get((g["game_id"], t))))
-    res = sorted(x - sum(v) / len(v) for v in by.values() if len(v) >= 10 for x in v)
-    _TEAM_SHAPE.clear()
-    _TEAM_SHAPE[key] = res
-    return res
+            line = scoring_mod.team_line(mine, theirs, tx.get((g["game_id"], t)))
+            rows.append((t, g["season"], {k: float(line[k]) for k in TEAM_STATS if line.get(k) is not None}))
+    _TEAM_STATS.clear()
+    _TEAM_STATS[key] = (rows, seasons)
+    return _TEAM_STATS[key]
+
+
+def team_game_dist(cur, season: str, today, rules, team: str) -> list:
+    """One NBA team's next game from first principles (2026-12-05, commissioner). A team-game is a handful of real
+    stats — points scored and allowed, fast-break and paint points allowed, turnovers and shot-clock violations
+    forced, rebound margin — that move together (a game held under 100 is a game with few paint points and few
+    possessions). Draw those stats jointly, centred on this team, and score each draw with the league's actual rules:
+    the thresholds (under 100 = +30, under 125 steps, tov 15+, …) make the lopsided shape; nothing about the fantasy
+    score itself is assumed.
+    - Centre: each stat's average for this team = prior (its last 2 finished seasons, the recent one double, plus
+      the league) worth TEAM_PRIOR_GAMES games, plus its games this season.
+    - Spread: covariance of the stats from the league's 3 finished seasons (around each team-season's own average)
+      worth TEAM_SPREAD_GAMES games, plus this team's own covariance this season.
+    Returns [(total, weight)]: TEAM_DRAWS draws, equal weight."""
+    import numpy as np
+    import json as _json
+    ck = (season, today, team, _json.dumps(rules.get("team"), sort_keys=True, default=str))
+    if ck in _TEAM_DIST:
+        return _TEAM_DIST[ck]
+    rows, seasons = _team_stats(cur, season, today)
+    stats = [k for k in TEAM_STATS if k == "pts" or k == "pts_allowed" or
+             sum(1 for r in rows if r[1] != season and k in r[2]) > 1000]
+    full = lambda rs: np.array([[r[2][k] for k in stats] for r in rs if all(k in r[2] for k in stats)])
+    past = [r for r in rows if r[1] != season]
+    if not past:
+        return []
+    lg = full(past)
+    if len(lg) < 100:
+        return []
+    league_mean = lg.mean(axis=0)
+    # league covariance around each team-season's own average (the game-to-game swing, not team-to-team differences)
+    lk = (season, today, tuple(stats))
+    if lk not in _TEAM_COV:
+        groups: dict = {}
+        for r in past:
+            if all(k in r[2] for k in stats):
+                groups.setdefault((r[0], r[1]), []).append([r[2][k] for k in stats])
+        dev = np.vstack([np.array(x) - np.array(x).mean(axis=0) for x in groups.values() if len(x) >= 20])
+        _TEAM_COV.clear()
+        _TEAM_COV[lk] = dev.T @ dev / len(dev)
+    cov_lg = _TEAM_COV[lk]
+    team_mean = lambda sn: (lambda x: x.mean(axis=0) if len(x) else None)(full([r for r in rows if r[0] == team and r[1] == sn]))
+    pri = [(league_mean, 1.0)] + [(m, w) for m, w in ((team_mean(seasons[1]), 2.0), (team_mean(seasons[2]), 1.0)) if m is not None]
+    prior = sum(m * w for m, w in pri) / sum(w for _, w in pri)
+    now = full([r for r in rows if r[0] == team and r[1] == season])
+    n = len(now)
+    mu = (TEAM_PRIOR_GAMES * prior + (now.sum(axis=0) if n else 0)) / (TEAM_PRIOR_GAMES + n)
+    cov = cov_lg
+    if n >= 3:
+        d = now - now.mean(axis=0)
+        cov = (TEAM_SPREAD_GAMES * cov_lg + d.T @ d) / (TEAM_SPREAD_GAMES + n)
+    rng = np.random.default_rng(0)
+    draws = rng.multivariate_normal(mu, cov, size=TEAM_DRAWS, method="cholesky")
+    side = rules["team"]
+    out = []
+    for v in draws:
+        line = dict(zip(stats, (float(round(x)) for x in v)))
+        line["margin"] = line["pts"] - line["pts_allowed"]
+        out.append((scoring_mod.points(side, line), 1.0 / TEAM_DRAWS))
+    if len(_TEAM_DIST) > 200:
+        _TEAM_DIST.clear()
+    _TEAM_DIST[ck] = out
+    return out
+
+
+def _dist_week(dist: list, n: int, floor: float | None) -> tuple:
+    """(expected best, variance, quantiles) of the best of n games from a weighted game list, never below floor."""
+    v = sorted(dist)
+    f0 = floor if floor is not None else float("-inf")
+    cum, xs, cs = 0.0, [], []
+    for x, w in v:
+        cum += w
+        xs.append(max(x, f0)); cs.append(min(1.0, cum))
+    prev, m1, m2 = 0.0, 0.0, 0.0
+    for x, c in zip(xs, cs):
+        pr = c ** n - prev ** n
+        m1 += pr * x; m2 += pr * x * x; prev = c
+    q, i = [], 0
+    for j in range(projections.Q_N):
+        u = ((j + 0.5) / projections.Q_N) ** (1 / n)
+        while i < len(cs) - 1 and cs[i] < u:
+            i += 1
+        q.append(round(xs[i], 2))
+    return m1, max(0.0, m2 - m1 * m1), q
 
 
 def first_lock(cur, season: str, w: dict | None, replay: bool = False) -> dict | None:
@@ -1132,11 +1220,12 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                         proj = expected_best(hist, remaining - 1, floor) if remaining > 1 else floor
                         pvar = _hist_var(hist, remaining - 1, None, floor, pq)
                 else:
-                    shape = team_shape(cur, season, today, rules) if remaining and game_proj is not None else []
-                    pool = [game_proj + r for r in shape] or hist  # its number + the league's real game-to-game spread
-                    proj = expected_best(pool, remaining, week_score) if remaining else week_score
-                    pq = _emp_q(pool, remaining, week_score)
-                    pvar = (sum(x * x for x in pq) / len(pq) - (sum(pq) / len(pq)) ** 2) if pq else 0.0
+                    dist = team_game_dist(cur, season, today, rules, e["id"]) if remaining else []
+                    if dist:  # from the scoring parts, their real joint shape, tuned to this team (team_game_dist)
+                        proj, pvar, pq = _dist_week(dist, remaining, week_score)
+                    else:
+                        proj = expected_best(hist, remaining, week_score) if remaining else week_score
+                        pvar = _hist_var(hist, remaining, None, week_score)
             else:  # summed: what's in + the average for each game left
                 proj = (week_score or 0.0) + avg * remaining if (remaining or week_score is not None) else None
                 pvar = remaining * (sum((x - avg) ** 2 for x in hist) / len(hist)) if hist else 0.0

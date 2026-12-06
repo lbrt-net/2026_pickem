@@ -400,12 +400,14 @@ against healthy games played. *Protected by:* `test_play_prob.py::test_a_game_cu
 **2026-12-05 · The win chance reads each week's real shape, not a bell curve.** A week still to play is a floor (the best
 game so far) plus a long upper tail, so each starter hands over 100 quantiles of his week (`projections.week_dist`
 out_q) and the matchup is played out from them (4,000 runs, fixed seed); a starter without them keeps the normal curve.
-NBA teams: the team's number plus how far every team-game in the league over the 3 finished seasons landed from
-that team's full-season average (`lineup.team_shape`; not this season — a 20-game average is itself noisy and
-narrows the spread) — no bell curve, no 22-game sample; holding a team under 100 is +30 and
-comes with the other defensive parts, so it's basically the only way to 35+ (2026-27 so far: SD 11.4, 12% of games
-15+ over the team's average vs 7% 15+ under). Commissioner: Rockets needing 38+ in their last game read 0.7%
-— "entirely plausible and NOT < 1%".
+NBA teams (`lineup.team_game_dist`): a team-game is drawn as its real stats together — points scored and allowed,
+fast-break and paint points allowed, turnovers and shot-clock violations forced, rebound margin — centred on this
+team and moving together as they do in the league (covariance around each team-season's average, 3 finished seasons),
+and each draw is scored with the league's rules, so the thresholds (under 100 = +30, …) make the lopsided shape. No
+bag of past games, nothing assumed about the fantasy score. Levers: `TEAM_PRIOR_GAMES` (20: the prior — last 2
+finished seasons, recent double, plus the league — is worth this many of this season's games for each stat's
+average) and `TEAM_SPREAD_GAMES` (60: the league's spread is worth this many of the team's own games this season).
+Commissioner: Rockets needing 38+ in their last game read 0.7% — "entirely plausible and NOT < 1%".
 *Protected by:* `tests/test_winprob_shape.py`.
 
 **2026-10-19 · The win chance is a formula on the projections** (replaces the simulation). Margin = team A's projected
