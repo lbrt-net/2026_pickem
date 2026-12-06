@@ -64,11 +64,25 @@ def formula(a: list, b: list) -> float:
     still swing (its variance, from the same per-game numbers, chances and spread — lineup.proj_var). Margin = a's
     total − b's; spread = √(sum of every starter's variance); chance = normal curve. Nothing left to play → the result."""
     from math import erf, sqrt
-    d = sum(p for p, _ in a) - sum(p for p, _ in b)
-    v = sum(x for _, x in a) + sum(x for _, x in b)
+    a, b = [tuple(x) + (None,) * (3 - len(x)) for x in a], [tuple(x) + (None,) * (3 - len(x)) for x in b]
+    d = sum(p for p, _, _ in a) - sum(p for p, _, _ in b)
+    v = sum(x for _, x, _ in a) + sum(x for _, x, _ in b)
     if v <= 1e-9:
         return 1.0 if d > 0 else 0.0 if d < 0 else 0.5
-    return 0.5 * (1 + erf(d / sqrt(2 * v)))
+    if not any(q for _, x, q in a + b if x > 1e-9):
+        return 0.5 * (1 + erf(d / sqrt(2 * v)))
+    # 2026-12-05 (commissioner: Rockets needing 38+ in their last game read 0.7%, "entirely plausible and NOT < 1%"):
+    # a week still to play is a floor (his best so far) plus a long upper tail, not a bell curve — so play it out from
+    # each starter's own quantiles (projections.week_dist out_q); one without them keeps its normal curve
+    rnd = random.Random(0)
+    side = lambda xs: [(p, sqrt(x), q) for p, x, q in xs]
+    sa, sb = side(a), side(b)
+    draw = lambda p, s, q: q[int(rnd.random() * len(q))] if q else (p + rnd.gauss(0, s) if s > 1e-9 else p)
+    wins = 0.0
+    for _ in range(RUNS):
+        m = sum(draw(*t) for t in sa) - sum(draw(*t) for t in sb)
+        wins += 1.0 if m > 0 else 0.5 if m == 0 else 0.0
+    return wins / RUNS
 
 
 def week_probs(cur, scenario: str, week_no: int | None = None) -> dict:
@@ -88,7 +102,7 @@ def week_probs(cur, scenario: str, week_no: int | None = None) -> dict:
     views, week = {}, None
     for tid, v in all_weeks(cur, scenario, week_no).items():  # the same views Matchup / Home show (week_cache)
         week = week or v["week"]
-        views[tid] = [(e["projected"] or e["week_score"] or 0.0, e.get("proj_var") or 0.0) for e in v["entries"]
+        views[tid] = [(e["projected"] or e["week_score"] or 0.0, e.get("proj_var") or 0.0, e.get("proj_q")) for e in v["entries"]
                       if e.get("slot") not in ("BENCH", "IR")]
     if not week or week["kind"] != "regular":
         return {"week": week, "matchups": []}

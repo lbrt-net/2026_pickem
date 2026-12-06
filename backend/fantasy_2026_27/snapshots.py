@@ -155,7 +155,7 @@ def rebuild_winprob(cur, scenario: str, day: date, save: bool = True, detail: di
         views = {}
         for t in teams:
             v = week_view(cur, scenario, t["id"], w["week"], injuries=True)
-            views[t["id"]] = [(e["projected"] or e["week_score"] or 0.0, e.get("proj_var") or 0.0) for e in v["entries"]
+            views[t["id"]] = [(e["projected"] or e["week_score"] or 0.0, e.get("proj_var") or 0.0, e.get("proj_q")) for e in v["entries"]
                               if e.get("slot") not in ("BENCH", "IR")]
             if detail is not None:
                 detail[t["id"]] = [(e["name"], e.get("slot"), e["projected"], e["week_score"], e.get("games_left"),

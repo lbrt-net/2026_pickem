@@ -381,14 +381,19 @@ def week_best(level: float, cv: float, factors: list[float], avail: dict | None,
     return week_dist(level, cv, factors, avail, floor, qs)[0]
 
 
+Q_N = 100  # quantiles of a week handed to the win chance (week_dist out_q)
+
+
 def week_dist(level: float, cv: float, factors: list[float], avail: dict | None, floor: float | None,
-              qs: list[float] | None = None, extra: list | None = None) -> tuple[float, float]:
+              qs: list[float] | None = None, extra: list | None = None, out_q: list | None = None) -> tuple[float, float]:
     """Expected best game of the week when each game has its own number (commissioner, 2026-10-18): game i ~
     Normal(level × factor_i, cv × level × factor_i), played with chance q (a zero-game week with chance `zero`, as
     _games_dist), never below `floor` (his best already this week; 0 if none). Two games of 27.1 and 28.1 beat two of 27.6.
     Returns (expected best, its variance) — the variance is how much his week can still swing (the win chance).
     `extra`: games given directly as (mean, sd, chance) — a game in progress, projected to its end with the spread of
-    the minutes still to come (2026-11-08: a live game counted as a sure number, so a matchup read 0% at halftime)."""
+    the minutes still to come (2026-11-08: a live game counted as a sure number, so a matchup read 0% at halftime).
+    `out_q`: a list to fill with Q_N evenly spaced quantiles of the week (the win chance reads the real shape, floor and
+    long upper tail, not a normal curve: 2026-12-05, Rockets needing 38+ in their last game read 0.7%)."""
     f0 = floor if floor is not None else 0.0
     if level <= 0:
         factors = []
@@ -404,14 +409,31 @@ def week_dist(level: float, cv: float, factors: list[float], avail: dict | None,
     n = 400
     step = (hi - f0) / n
     tail = tail2 = 0.0
+    grid = []
+
+    def cdf_at(t):
+        c = 1.0
+        for m, s, qi in ms:
+            c *= 1 - qi + qi * 0.5 * (1 + erf((t - m) / (s * 1.4142135623730951)))
+        return c
     for i in range(n):
         t = f0 + (i + 0.5) * step
-        cdf = 1.0
-        for m, s, qi in ms:
-            cdf *= 1 - qi + qi * 0.5 * (1 + erf((t - m) / (s * 1.4142135623730951)))
+        cdf = cdf_at(t)
+        grid.append((t, cdf))
         tail += (1 - cdf) * step
         tail2 += 2 * t * (1 - cdf) * step       # E[M²] = f0² + ∫ 2t·P(M > t) dt
     m1, m2 = f0 + tail, f0 * f0 + tail2
+    if out_q is not None:  # P(M ≤ t) = z + (1 − z)·cdf(t) from the floor up (a zero-game week sits at the floor)
+        at_floor = z + (1 - z) * cdf_at(f0)
+        k = 0
+        for j in range(Q_N):
+            u = (j + 0.5) / Q_N
+            if u <= at_floor:
+                out_q.append(round(f0, 2))
+                continue
+            while k < n - 1 and z + (1 - z) * grid[k][1] < u:
+                k += 1
+            out_q.append(round(grid[k][0], 2))
     mean = z * f0 + (1 - z) * m1
     return mean, max(0.0, z * f0 * f0 + (1 - z) * m2 - mean * mean)
 

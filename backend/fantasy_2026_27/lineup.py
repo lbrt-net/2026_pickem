@@ -30,7 +30,7 @@ def expected_best(scores: list[float], n: int, floor: float | None = None) -> fl
     return sum(x * (((i + 1) / m) ** n - (i / m) ** n) for i, x in enumerate(v))
 
 
-def _hist_var(hist: list, n: int, qs: list | None, floor: float | None) -> float:
+def _hist_var(hist: list, n: int, qs: list | None, floor: float | None, out_q: list | None = None) -> float:
     """Variance of the best of n games drawn like his own games (normal, his own mean and spread) — the swing of a
     projection built from his game scores (NBA teams, test leagues)."""
     if n <= 0 or not hist:
@@ -39,7 +39,23 @@ def _hist_var(hist: list, n: int, qs: list | None, floor: float | None) -> float
     sd = (sum((x - m) ** 2 for x in hist) / len(hist)) ** 0.5
     if m <= 0:
         return n * sd * sd
-    return projections.week_dist(m, sd / m, [1.0] * n, None, floor, qs)[1]
+    return projections.week_dist(m, sd / m, [1.0] * n, None, floor, qs, None, out_q)[1]
+
+
+def _emp_q(hist: list, n: int, floor: float | None) -> list:
+    """Quantiles of the best of n games drawn from his own game scores, never below floor (NBA teams, 2026-12-05):
+    a team's games aren't a bell curve — holding a team under 100 is worth +30 and is basically the only way to 35+,
+    so the upper tail comes from the games themselves, not a normal fitted to them."""
+    if n <= 0 or not hist:
+        return []
+    v = sorted(hist)
+    f0 = floor if floor is not None else float("-inf")
+    out = []
+    for j in range(projections.Q_N):
+        u = ((j + 0.5) / projections.Q_N) ** (1 / n)  # P(best of n ≤ x) = F(x)^n
+        x = v[min(len(v) - 1, int(u * len(v)))]
+        out.append(round(max(x, f0), 2))
+    return out
 
 
 def first_lock(cur, season: str, w: dict | None, replay: bool = False) -> dict | None:
@@ -968,6 +984,7 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
         remaining = sum(1 for x in gl if not x["played"] and not x["out"])  # games he's expected to play
         hist = scores.get(e["id"], [])
         pvar = 0.0
+        pq: list = []  # the week's quantiles (projections.week_dist out_q) — the win chance's real shape; empty = normal
         # one game's projection: preseason PROJ AVG blended with this season's games (projections.blend); no
         # preseason number (test leagues) = his own games
         if v2_in is not None and pre_game.get(e["id"]) is not None:
@@ -1044,17 +1061,17 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                         pvar = max(0.0, m2_ - proj * proj)
                 else:
                     z_, qs = _healthy(cur, e, season, today, left, pre_avail.get(e["id"]), hurt_now, out_n, recent, split=True)
-                    proj, pvar = (projections.week_dist(game_proj, cv, ahead, {"zero": z_, "q": 1.0}, floor, qs, live_extra)
+                    proj, pvar = (projections.week_dist(game_proj, cv, ahead, {"zero": z_, "q": 1.0}, floor, qs, live_extra, pq)
                                   if left or live_extra else (floor, 0.0))
             elif live_extra and hist:  # no model (test leagues), a game on: his own spread, tonight as one more game
                 m_ = sum(hist) / len(hist)
                 sd_ = (sum((x - m_) ** 2 for x in hist) / len(hist)) ** 0.5
                 proj, pvar = projections.week_dist(m_, sd_ / m_ if m_ > 0 else 0.0, [1.0] * left, None, floor,
-                                                   _chances(cur, e, season, today, left, None)[1] if left else None, live_extra)
+                                                   _chances(cur, e, season, today, left, None)[1] if left else None, live_extra, pq)
             else:  # no model (test leagues): his own game scores
                 floor = max(x for x in (week_score, live_proj) if x is not None) if (week_score is not None or live_proj is not None) else None
                 proj = expected_best(hist, left, floor) if left else floor
-                pvar = _hist_var(hist, left, _chances(cur, e, season, today, left, None)[1], floor)
+                pvar = _hist_var(hist, left, _chances(cur, e, season, today, left, None)[1], floor, pq)
             best_game = next((x for x in gl if x["points"] is not None and round(x["points"], 1) == week_score), None)
             r = box_rows.get((e["id"], best_game["game_id"])) if best_game else None
             box_line = (f"{r['pts']} PTS · {r['oreb'] + r['dreb']} REB · {r['ast']} AST"
@@ -1078,14 +1095,15 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                         left_sd = sd_ * max(0.0, 1 - _game_fraction(cur, lg_t["game_id"], states)) ** 0.5
                         lg_t["proj_sd"] = round(left_sd, 1)
                         proj, pvar = projections.week_dist(m_, sd_ / m_, [1.0] * (remaining - 1), None, max(prior) if prior else None,
-                                                           None, [(lg_t["proj_end"], left_sd, 1.0)])
+                                                           None, [(lg_t["proj_end"], left_sd, 1.0)], pq)
                     else:
                         floor = max(prior + [lg_t["proj_end"]])
                         proj = expected_best(hist, remaining - 1, floor) if remaining > 1 else floor
-                        pvar = _hist_var(hist, remaining - 1, None, floor)
+                        pvar = _hist_var(hist, remaining - 1, None, floor, pq)
                 else:
                     proj = expected_best(hist, remaining, week_score) if remaining else week_score
                     pvar = _hist_var(hist, remaining, None, week_score)
+                    pq = _emp_q(hist, remaining, week_score)
             else:  # summed: what's in + the average for each game left
                 proj = (week_score or 0.0) + avg * remaining if (remaining or week_score is not None) else None
                 pvar = remaining * (sum((x - avg) ** 2 for x in hist) / len(hist)) if hist else 0.0
@@ -1123,7 +1141,7 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                     "game_proj": round(game_proj, 1) if game_proj is not None else None,
                     "locked": is_current and _locked(e, games, today, replay),
                     # how much his week can still swing (variance of `projected`): the win chance (winprob.py)
-                    "proj_var": round(pvar, 2)})
+                    "proj_var": round(pvar, 2), "proj_q": pq or None})
     starters = sum(x["week_score"] or 0 for x in out if x["slot"] not in ("BENCH", "IR"))
     starters_proj = sum(x["projected"] or 0 for x in out if x["slot"] not in ("BENCH", "IR"))
     # When this team's lineup starts locking this week: 5 min before its earliest first game.
