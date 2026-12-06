@@ -399,16 +399,34 @@ against healthy games played. *Protected by:* `test_play_prob.py::test_a_game_cu
 
 **2026-12-05 · The win chance reads each week's real shape, not a bell curve.** A week still to play is a floor (the best
 game so far) plus a long upper tail, so each starter hands over 100 quantiles of his week (`projections.week_dist`
-out_q) and the matchup is played out from them (4,000 runs, fixed seed); a starter without them keeps the normal curve.
-NBA teams (`lineup.team_game_dist`): a team-game is drawn as its real stats together — points scored and allowed,
-fast-break and paint points allowed, turnovers and shot-clock violations forced, rebound margin — centred on this
-team and moving together as they do in the league (covariance around each team-season's average, 3 finished seasons),
-and each draw is scored with the league's rules, so the thresholds (under 100 = +30, …) make the lopsided shape. No
-bag of past games, nothing assumed about the fantasy score. Levers: `TEAM_PRIOR_GAMES` (20: the prior — last 2
-finished seasons, recent double, plus the league — is worth this many of this season's games for each stat's
-average) and `TEAM_SPREAD_GAMES` (60: the league's spread is worth this many of the team's own games this season).
-Commissioner: Rockets needing 38+ in their last game read 0.7% — "entirely plausible and NOT < 1%".
-*Protected by:* `tests/test_winprob_shape.py`.
+out_q, or the NBA team's own draws) and the matchup is played out from them (4,000 runs, fixed seed); a starter without
+them keeps the normal curve. Commissioner: Rockets needing 38+ in their last game read 0.7% — "entirely plausible and
+NOT < 1%". *Protected by:* `tests/test_winprob_shape.py`.
+
+**2026-12-05 · An NBA team's game = its 7 scoring stats drawn together, scored by the rules** (commissioner; replaces
+the bell curve on the team's game scores, and the preseason curves built by resampling 2025-26 game scores). The cause
+of the too-low tail: the spread treated the scoring parts as independent. `team_game.py`: points scored and allowed,
+fast-break and paint points allowed, turnovers and shot clock violations forced, defensive rebound margin, drawn with
+their real correlation (normal scores of each stat around its team-season average, every regular-season team-game
+2017-18 → 2025-26; fast-break pairs 2021-26, the only official team fast-break numbers) and each stat's real swing (a
+table over normal scores, so skew and tails are the real ones); shot clock violations a Poisson count at the team's rate
+(variance = mean in the data); paint points in 2s; counts whole and never below 0. Each draw is scored by the league's
+rules — the thresholds make the shape; no game totals are resampled. Built by `scripts/team_game_shape/` into
+`team_game_shape.json`.
+- Centre (`lineup.team_game_dist`): each stat's average = prior worth `TEAM_PRIOR_GAMES` (20) games + this season's
+  games. Prior = the league's level this season (once `TEAM_LEAGUE_NOW` = 200 team-games are in; the lines are
+  absolute and scoring moves season to season) + how far the team was from its league in its last 2 seasons (recent
+  double, plus a league-average season).
+- Spread: each stat's swing = the league's, worth `TEAM_SPREAD_GAMES` (60) games, + the team's own swing this season.
+- Every path: the week projection and win chance (best of the games left, never below the best finished game; sum
+  leagues add them), a game in progress (its stats so far + the rest of the game drawn the same way, swings × √share
+  left — before and in the 4th), the per-game number shown under each game, the weekly projection log, and the
+  preseason PROJ MAX / MAX low / high (`apply_team_schedule`: the same draws, points allowed moved so the average game
+  is the stored roster-defense PROJ AVG; stored numbers change only when the team pool is reloaded).
+- Anchor (team-seasons centred on their own averages): 2017-26 real vs model 30+ 21.7% / 21.8%, 35+ 13.2 / 13.2,
+  38.5+ 6.7 / 6.5, 42+ 2.4 / 2.2; components independent: 38.5+ 3.2%.
+*Protected by:* `tests/test_team_game.py` (2021-26 shares vs real, independent misses, never negative, scorer = rules,
+a game at the buzzer = its score).
 
 **2026-10-19 · The win chance is a formula on the projections** (replaces the simulation). Margin = team A's projected
 total − team B's (the numbers shown); spread = √(sum of every starter's variance), each from the same per-game numbers,

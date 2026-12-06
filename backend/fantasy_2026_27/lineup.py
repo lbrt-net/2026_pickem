@@ -8,6 +8,7 @@
 - History (etch.py): fantasy_rosters is the live roster. Each entity's spot for a week is etched when he locks
   (or the week ends) and never rewritten; a week's lineup = etched entities + live ones not etched yet.
 """
+import json
 import threading
 from datetime import date, datetime, timedelta, timezone
 
@@ -16,6 +17,7 @@ from .logic import SLOT_POSITIONS, player_points, score_breakdown, team_game_poi
 from . import opponent as game_factors, projections
 from . import etch as etch_mod
 from . import scoring as scoring_mod
+from . import team_game
 from .settings import logo_url
 from .weeks import IR_LOCK_WEEKS, LOCK_MINUTES, league_settings, slot_list, spot_caps, week_for
 
@@ -42,42 +44,24 @@ def _hist_var(hist: list, n: int, qs: list | None, floor: float | None, out_q: l
     return projections.week_dist(m, sd / m, [1.0] * n, None, floor, qs, None, out_q)[1]
 
 
-def _emp_q(hist: list, n: int, floor: float | None) -> list:
-    """Quantiles of the best of n games drawn from his own game scores, never below floor (NBA teams, 2026-12-05):
-    a team's games aren't a bell curve — holding a team under 100 is worth +30 and is basically the only way to 35+,
-    so the upper tail comes from the games themselves, not a normal fitted to them."""
-    if n <= 0 or not hist:
-        return []
-    v = sorted(hist)
-    f0 = floor if floor is not None else float("-inf")
-    out = []
-    for j in range(projections.Q_N):
-        u = ((j + 0.5) / projections.Q_N) ** (1 / n)  # P(best of n ≤ x) = F(x)^n
-        x = v[min(len(v) - 1, int(u * len(v)))]
-        out.append(round(max(x, f0), 2))
-    return out
-
-
-_TEAM_STATS: dict = {}  # (season, day) → every team-game's stat line, this season and the 3 finished before
-TEAM_STATS = ("pts", "pts_allowed", "fb_pts_allowed", "paint_pts_allowed", "tov_forced", "shot_clock_forced", "dreb_margin")
+_TEAM_STATS: dict = {}  # (season, day) → every team-game's stat line, this season and the 2 finished before
 # Levers (2026-12-05, commissioner) — how much this season counts:
 TEAM_PRIOR_GAMES = 20     # a team's stat averages: its prior is worth this many games against its games this season
-TEAM_SPREAD_GAMES = 60    # its spread (how much each stat swings and how they move together): the league's 3 finished
-                          # seasons are worth this many games against the team's own games this season
+TEAM_SPREAD_GAMES = 60    # each stat's swing: the league's (every season 2017-26) is worth this many games against the
+                          # team's own swing this season (a slight in-season adjustment)
+TEAM_LEAGUE_NOW = 200     # team-games this season before the league's level comes from this season (else the last)
 TEAM_DRAWS = 20000
-_TEAM_COV: dict = {}
-_TEAM_DIST: dict = {}  # (season, day, team, rules) → its game distribution (built once a day)
+_TEAM_DIST: dict = {}  # (season, day, team, rules) → its next game (built once a day)
 
 
 def _team_stats(cur, season: str, today) -> tuple:
-    """(rows, seasons): every team-game as (team, season, {stat: value}) — this season and the 3 finished before."""
+    """(by_team, league, seasons): each team's games as [(season, {stat: value})] and the league's average of each
+    stat by season {(season, stat): (average, team-games)} — this season and the 2 finished before."""
     key = (season, today)
     if key in _TEAM_STATS:
         return _TEAM_STATS[key]
-    seasons, s_ = [season], season
-    for _ in range(3):
-        s_ = _prev_season(s_)
-        seasons.append(s_)
+    seasons = [season, _prev_season(season)]
+    seasons.append(_prev_season(seasons[1]))
     cur.execute("""SELECT game_id, season, home_team, away_team, home_score, away_score FROM nba_games
                    WHERE season = ANY(%s) AND game_type = 'regular' AND status = 'final' AND missing_since IS NULL
                      AND home_score IS NOT NULL AND away_score IS NOT NULL AND game_date <= %s""", (seasons, today))
@@ -87,94 +71,63 @@ def _team_stats(cur, season: str, today) -> tuple:
     for g in gs:
         for t, mine, theirs in ((g["home_team"], g["home_score"], g["away_score"]), (g["away_team"], g["away_score"], g["home_score"])):
             line = scoring_mod.team_line(mine, theirs, tx.get((g["game_id"], t)))
-            rows.append((t, g["season"], {k: float(line[k]) for k in TEAM_STATS if line.get(k) is not None}))
+            rows.append((t, g["season"], {k: float(line[k]) for k in team_game.STATS if line.get(k) is not None}))
+    by_team, league = {}, {}
+    for t, sn, line in rows:
+        by_team.setdefault(t, []).append((sn, line))
+        for k, v in line.items():
+            league.setdefault((sn, k), []).append(v)
     _TEAM_STATS.clear()
-    _TEAM_STATS[key] = (rows, seasons)
+    _TEAM_STATS[key] = (by_team, {k: (sum(v) / len(v), len(v)) for k, v in league.items()}, seasons)
     return _TEAM_STATS[key]
 
 
-def team_game_dist(cur, season: str, today, rules, team: str) -> list:
-    """One NBA team's next game from first principles (2026-12-05, commissioner). A team-game is a handful of real
-    stats — points scored and allowed, fast-break and paint points allowed, turnovers and shot-clock violations
-    forced, rebound margin — that move together (a game held under 100 is a game with few paint points and few
-    possessions). Draw those stats jointly, centred on this team, and score each draw with the league's actual rules:
-    the thresholds (under 100 = +30, under 125 steps, tov 15+, …) make the lopsided shape; nothing about the fantasy
-    score itself is assumed.
-    - Centre: each stat's average for this team = prior (its last 2 finished seasons, the recent one double, plus
-      the league) worth TEAM_PRIOR_GAMES games, plus its games this season.
-    - Spread: covariance of the stats from the league's 3 finished seasons (around each team-season's own average)
-      worth TEAM_SPREAD_GAMES games, plus this team's own covariance this season.
-    Returns [(total, weight)]: TEAM_DRAWS draws, equal weight."""
+def team_game_dist(cur, season: str, today, rules, team: str) -> dict:
+    """One NBA team's next game (team_game.py; commissioner, 2026-12-05): its 7 stats drawn together with the league's
+    real shape (every team-game 2017-26) and scored by the league's rules.
+    - Centre: each stat's average for this team = prior worth TEAM_PRIOR_GAMES games, plus its games this season.
+      Prior = the league's level this season + how far the team was from its league in its last 2 finished seasons
+      (the recent one double, plus a league-average season).
+    - Spread: each stat's swing = the league's, worth TEAM_SPREAD_GAMES games, plus this team's own swing this season.
+    Returns {"mean": {stat: average}, "scale": {stat: swing vs the league's}, "totals": TEAM_DRAWS game scores}."""
     import numpy as np
-    import json as _json
-    ck = (season, today, team, _json.dumps(rules.get("team"), sort_keys=True, default=str))
+    ck = (season, today, team, json.dumps(rules.get("team"), sort_keys=True, default=str))
     if ck in _TEAM_DIST:
         return _TEAM_DIST[ck]
-    rows, seasons = _team_stats(cur, season, today)
-    stats = [k for k in TEAM_STATS if k == "pts" or k == "pts_allowed" or
-             sum(1 for r in rows if r[1] != season and k in r[2]) > 1000]
-    full = lambda rs: np.array([[r[2][k] for k in stats] for r in rs if all(k in r[2] for k in stats)])
-    past = [r for r in rows if r[1] != season]
-    if not past:
-        return []
-    lg = full(past)
-    if len(lg) < 100:
-        return []
-    league_mean = lg.mean(axis=0)
-    # league covariance around each team-season's own average (the game-to-game swing, not team-to-team differences)
-    lk = (season, today, tuple(stats))
-    if lk not in _TEAM_COV:
-        groups: dict = {}
-        for r in past:
-            if all(k in r[2] for k in stats):
-                groups.setdefault((r[0], r[1]), []).append([r[2][k] for k in stats])
-        dev = np.vstack([np.array(x) - np.array(x).mean(axis=0) for x in groups.values() if len(x) >= 20])
-        _TEAM_COV.clear()
-        _TEAM_COV[lk] = dev.T @ dev / len(dev)
-    cov_lg = _TEAM_COV[lk]
-    team_mean = lambda sn: (lambda x: x.mean(axis=0) if len(x) else None)(full([r for r in rows if r[0] == team and r[1] == sn]))
-    pri = [(league_mean, 1.0)] + [(m, w) for m, w in ((team_mean(seasons[1]), 2.0), (team_mean(seasons[2]), 1.0)) if m is not None]
-    prior = sum(m * w for m, w in pri) / sum(w for _, w in pri)
-    now = full([r for r in rows if r[0] == team and r[1] == season])
-    n = len(now)
-    mu = (TEAM_PRIOR_GAMES * prior + (now.sum(axis=0) if n else 0)) / (TEAM_PRIOR_GAMES + n)
-    cov = cov_lg
-    if n >= 3:
-        d = now - now.mean(axis=0)
-        cov = (TEAM_SPREAD_GAMES * cov_lg + d.T @ d) / (TEAM_SPREAD_GAMES + n)
-    rng = np.random.default_rng(0)
-    draws = rng.multivariate_normal(mu, cov, size=TEAM_DRAWS, method="cholesky")
-    side = rules["team"]
-    out = []
-    for v in draws:
-        line = dict(zip(stats, (float(round(x)) for x in v)))
-        line["margin"] = line["pts"] - line["pts_allowed"]
-        out.append((scoring_mod.points(side, line), 1.0 / TEAM_DRAWS))
+    by_team, league, seasons = _team_stats(cur, season, today)
+    games = by_team.get(team, [])
+    mean, scale = {}, {}
+    for k in team_game.STATS:
+        lg = lambda sn: league.get((sn, k), (None, 0))  # noqa: E731
+        # the league's level this season (scoring moves season to season, and the lines — under 100 — don't)
+        base = lg(season)[0] if lg(season)[1] >= TEAM_LEAGUE_NOW else (
+            lg(seasons[1])[0] if lg(seasons[1])[0] is not None else team_game.LEAGUE_MEAN[k])
+        rel = [(0.0, 1.0)]  # the team's past seasons, each against its own league
+        for sn, w in ((seasons[1], 2.0), (seasons[2], 1.0)):
+            v = [x[k] for s_, x in games if s_ == sn and k in x]
+            if v:
+                rel.append((sum(v) / len(v) - lg(sn)[0], w))
+        prior = base + sum(m * w for m, w in rel) / sum(w for _, w in rel)
+        now = [x[k] for s_, x in games if s_ == season and k in x]
+        mean[k] = (TEAM_PRIOR_GAMES * prior + sum(now)) / (TEAM_PRIOR_GAMES + len(now))
+        if k in team_game.DEV_SD and len(now) >= 3:
+            sd, mu = team_game.DEV_SD[k], sum(now) / len(now)
+            scale[k] = ((TEAM_SPREAD_GAMES * sd * sd + sum((x - mu) ** 2 for x in now)) / (TEAM_SPREAD_GAMES + len(now))) ** 0.5 / sd
+    totals = team_game.score(rules["team"], team_game.draw(mean, team_game.normal_scores(TEAM_DRAWS, seed=0), scale))
+    out = {"mean": mean, "scale": scale, "totals": np.sort(totals)}
     if len(_TEAM_DIST) > 200:
         _TEAM_DIST.clear()
     _TEAM_DIST[ck] = out
     return out
 
 
-def _dist_week(dist: list, n: int, floor: float | None) -> tuple:
-    """(expected best, variance, quantiles) of the best of n games from a weighted game list, never below floor."""
-    v = sorted(dist)
-    f0 = floor if floor is not None else float("-inf")
-    cum, xs, cs = 0.0, [], []
-    for x, w in v:
-        cum += w
-        xs.append(max(x, f0)); cs.append(min(1.0, cum))
-    prev, m1, m2 = 0.0, 0.0, 0.0
-    for x, c in zip(xs, cs):
-        pr = c ** n - prev ** n
-        m1 += pr * x; m2 += pr * x * x; prev = c
-    q, i = [], 0
-    for j in range(projections.Q_N):
-        u = ((j + 0.5) / projections.Q_N) ** (1 / n)
-        while i < len(cs) - 1 and cs[i] < u:
-            i += 1
-        q.append(round(xs[i], 2))
-    return m1, max(0.0, m2 - m1 * m1), q
+def team_tonight(dist: dict, rules: dict, now_line: dict, played: float):
+    """A team's game in progress → TEAM_DRAWS final scores: its stats so far + the rest of the game drawn the same
+    way (that share of a game: averages × share, swings × √share). A stat not in tonight's line yet counts as its
+    average so far."""
+    so_far = {k: float(now_line[k]) if now_line.get(k) is not None else dist["mean"][k] * played for k in team_game.STATS}
+    rest = team_game.draw(dist["mean"], team_game.normal_scores(TEAM_DRAWS, seed=2), dist["scale"], max(0.0, 1.0 - played))
+    return team_game.score(rules["team"], team_game.add(so_far, rest))
 
 
 def first_lock(cur, season: str, w: dict | None, replay: bool = False) -> dict | None:
@@ -1112,6 +1065,9 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
         else:
             game_proj = projections.blend(pre_game.get(e["id"]), season_scores.get(e["id"], [])) if pre_game.get(e["id"]) is not None else (
                 sum(hist) / len(hist) if hist else None)
+        tgm = team_game_dist(cur, season, today, rules, e["id"]) if e["kind"] == "nba_team" else None
+        if tgm is not None:  # an NBA team's game: the mean of its game model (team_game_dist) — one number everywhere
+            game_proj = float(tgm["totals"].mean())
         if hist and game_proj is not None:  # his week = his own game spread, centred on that number (one truth)
             shift = game_proj - sum(hist) / len(hist)
             hist = [x + shift for x in hist]
@@ -1201,34 +1157,19 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
             # Same game, every category in rules order (Roster's Points view). BLKD stays out until it's loaded.
             breakdown = {k: v for k, v in score_breakdown(r, rules).items() if k != "blkd"} if r else None
         else:
-            avg = sum(hist) / len(hist) if hist else 0.0
-            if side["week"] == "best_game":  # a team scored like a player: expected best game
-                lg_t = next((x for x in gl if x.get("live") and x.get("proj_end") is not None), None)
-                if lg_t:  # 4th quarter: tonight's projected end stands in for that game; later games still lift it.
-                    # The floor is the best FINISHED game and tonight's projected end — not tonight's score as it stands,
-                    # which can still fall (2026-10-23: Magic at 37 now, on pace for 20, projected 37.4)
-                    prior = [x["points"] for x in gl if x is not lg_t and x["points"] is not None]
-                    m_ = sum(hist) / len(hist) if hist else 0.0
-                    if m_ > 0:  # tonight: its projected end, with the spread of the minutes still to come (2026-11-08)
-                        sd_ = (sum((x - m_) ** 2 for x in hist) / len(hist)) ** 0.5
-                        left_sd = sd_ * max(0.0, 1 - _game_fraction(cur, lg_t["game_id"], states)) ** 0.5
-                        lg_t["proj_sd"] = round(left_sd, 1)
-                        proj, pvar = projections.week_dist(m_, sd_ / m_, [1.0] * (remaining - 1), None, max(prior) if prior else None,
-                                                           None, [(lg_t["proj_end"], left_sd, 1.0)], pq)
-                    else:
-                        floor = max(prior + [lg_t["proj_end"]])
-                        proj = expected_best(hist, remaining - 1, floor) if remaining > 1 else floor
-                        pvar = _hist_var(hist, remaining - 1, None, floor, pq)
-                else:
-                    dist = team_game_dist(cur, season, today, rules, e["id"]) if remaining else []
-                    if dist:  # from the scoring parts, their real joint shape, tuned to this team (team_game_dist)
-                        proj, pvar, pq = _dist_week(dist, remaining, week_score)
-                    else:
-                        proj = expected_best(hist, remaining, week_score) if remaining else week_score
-                        pvar = _hist_var(hist, remaining, None, week_score)
-            else:  # summed: what's in + the average for each game left
-                proj = (week_score or 0.0) + avg * remaining if (remaining or week_score is not None) else None
-                pvar = remaining * (sum((x - avg) ** 2 for x in hist) / len(hist)) if hist else 0.0
+            # an NBA team (team_game_dist, 2026-12-05): each game still to come drawn from its game model; a game on
+            # right now = its stats so far + the rest of it drawn the same way (team_tonight); best_game: the best of
+            # them, never below its best finished game; sum: finished games + all of them
+            live_t = next((x for x in gl if x.get("live") and x["game_id"] in team_lines), None)
+            tonight = (team_tonight(tgm, rules, team_lines[live_t["game_id"]]["now"], _game_fraction(cur, live_t["game_id"], states))
+                       if live_t else None)
+            finished = [x["points"] for x in gl if x["played"] and x["points"] is not None and x is not live_t]
+            ahead_n = remaining - (1 if live_t and not live_t["played"] and not live_t["out"] else 0)
+            if ahead_n or tonight is not None:
+                proj, pvar, pq = team_game.week(tgm["totals"], ahead_n, max(finished) if finished else None, side["week"],
+                                                tonight, sum(finished), projections.Q_N)
+            else:
+                proj = week_score
             box_line = None
             # The team's scoring parts: its best game's (best_game week) or every game's added up (sum week) —
             # today that's the point margin (Δ); with TEAM draft 6, the lines and bonuses it earned.

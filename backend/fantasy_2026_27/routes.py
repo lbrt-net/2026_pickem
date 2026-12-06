@@ -1255,8 +1255,8 @@ def players_actual(request: Request, window: str = "season", scenario: Optional[
 def load_team_pool(request: Request, body: dict = Body(...)):
     """Load a season's TEAM projections (scripts/load_team_clutch.py from TEAM_SCORING.md's team_draft4.json).
     Body: {"season": "2026-27", "rows": [{team, proj_avg, proj_max, max_low?, max_high?, curve?}], "rules"?: {player, team}}
-    — curve = the team's weekly curve (team_proj_week_2026_27.json: e / p25 / p90 for 1..10 games); with it the team's
-    per-week projection is applied to the schedule (projections.apply_team_schedule), which also sets PROJ MAX and MAX low / high.
+    — each team's weekly curve then comes from its game model centred on its proj_avg (projections.apply_team_schedule,
+    2026-12-05; a posted curve is replaced), applied to the schedule, which also sets PROJ MAX and MAX low / high.
     — rules = the scoring the projections were built for (scripts/build_projections.py), recorded for GET /scoring."""
     require_admin(request)
     season, rows = body.get("season"), body.get("rows")
@@ -1272,7 +1272,7 @@ def load_team_pool(request: Request, body: dict = Body(...)):
                     proj_week = COALESCE(EXCLUDED.proj_week, fantasy_team_pool.proj_week), updated_at = now()
             """, (season, str(r["team"]).upper(), r.get("proj_avg"), r.get("proj_max"), r.get("max_low"), r.get("max_high"),
                   Json(r["curve"]) if r.get("curve") else None))
-        applied = projections.apply_team_schedule(cur, season)
+        applied = projections.apply_team_schedule(cur, season, scoring_mod.validate(body["rules"])["team"] if body.get("rules") else None)
         draft._RANK_CACHE.clear()
         draft._HOT.clear()
         out = {"ok": True, "teams": len(rows), "applied": applied}

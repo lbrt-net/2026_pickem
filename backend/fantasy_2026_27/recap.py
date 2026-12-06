@@ -293,12 +293,12 @@ def weekly(cur, scenario: str, week_no: int, preview: bool = False, explain: boo
             if x["id"] in meta:
                 x["name"], x["position"] = meta[x["id"]]["name"], meta[x["id"]]["position"] or x["position"]
     # versus projection (projections frozen at the week's start; scaled by games played)
-    cur.execute("SELECT entity_id, game_mean, game_sd FROM fantasy_proj_week WHERE scenario = %s AND week = %s", (scenario, week_no))
+    cur.execute("SELECT entity_id, game_mean, game_sd, week_e FROM fantasy_proj_week WHERE scenario = %s AND week = %s", (scenario, week_no))
     snap = {r["entity_id"]: r for r in cur.fetchall()}
     vp = []
     for e in starters:
         if e["games"] and e["id"] in snap:
-            pr = proj_for(snap[e["id"]]["game_mean"], snap[e["id"]]["game_sd"], e["games"])
+            pr = proj_for(snap[e["id"]]["game_mean"], snap[e["id"]]["game_sd"], e["games"], snap[e["id"]]["week_e"])
             vp.append({**card(e), "proj": pr, "diff": round(e["score"] - pr, 1)})
     versus = {"short": sorted(vp, key=lambda x: x["diff"])[:4], "beat": sorted(vp, key=lambda x: -x["diff"])[:4]} if vp else None
     if versus:

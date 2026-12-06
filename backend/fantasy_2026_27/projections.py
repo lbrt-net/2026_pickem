@@ -505,24 +505,33 @@ def apply_schedule(cur, season: str) -> dict:
     return {"proj_max": n, "weeks": len(weeks)}
 
 
-def apply_team_schedule(cur, season: str) -> dict:
-    """Same as apply_schedule for NBA teams (fantasy_team_pool): each team with a curve gets its per-week projection
-    on the season's schedule (a team plays every game), PROJ MAX = the weeks' average, MAX low / high = the weeks'
-    average p25 / p90 over the weeks it has games."""
+def apply_team_schedule(cur, season: str, rules_team: dict | None = None) -> dict:
+    """Same as apply_schedule for NBA teams (fantasy_team_pool): each team's weekly curve from its game model
+    (lineup.team_game_dist: the 7 TEAM stats drawn together, scored by the rules — 2026-12-05), its points allowed
+    moved so its average game is the stored PROJ AVG (the roster-defense projection, 2026-10-08); then its per-week
+    projection on the season's schedule (a team plays every game), PROJ MAX = the weeks' average, MAX low / high =
+    the weeks' average p25 / p90 over the weeks it has games."""
+    from . import scoring, team_game
+    from .lineup import team_game_dist
     weeks = season_weeks(cur, season)
     if not weeks:
         return {"teams": 0, "note": f"no schedule loaded for {season}"}
+    side = rules_team or scoring.DEFAULT_RULES["team"]
     tg = team_games(cur, season, weeks)
-    cur.execute("SELECT team, proj_week FROM fantasy_team_pool WHERE season = %s AND proj_week IS NOT NULL", (season,))
+    cur.execute("SELECT team, proj_avg FROM fantasy_team_pool WHERE season = %s", (season,))
     n = 0
     for r in cur.fetchall():
         if r["team"] not in tg:
             continue
-        wp = week_projection(r["proj_week"], tg[r["team"]], weeks)
+        dist = team_game_dist(cur, season, date.today(), {"team": side}, r["team"])
+        mean = team_game.centre(dist["mean"], side, r["proj_avg"], dist["scale"]) if r["proj_avg"] is not None else dist["mean"]
+        totals = team_game.score(side, team_game.draw(mean, team_game.normal_scores(20000, seed=0), dist["scale"]))
+        c = team_game.curve(totals, side["week"])
+        wp = week_projection(c, tg[r["team"]], weeks)
         played = [x for x in wp if x["games"]]
-        cur.execute("""UPDATE fantasy_team_pool SET proj_weeks = %s, proj_max = %s, max_low = %s, max_high = %s
+        cur.execute("""UPDATE fantasy_team_pool SET proj_week = %s, proj_weeks = %s, proj_max = %s, max_low = %s, max_high = %s
                        WHERE season = %s AND team = %s""",
-                    (Json(wp), round(sum(x["e"] for x in wp) / len(wp), 2),
+                    (Json(c), Json(wp), round(sum(x["e"] for x in wp) / len(wp), 2),
                      round(sum(x["p25"] for x in played) / len(played), 2) if played else None,
                      round(sum(x["p90"] for x in played) / len(played), 2) if played else None, season, r["team"]))
         n += 1

@@ -4,9 +4,12 @@
   job; the first snapshot of a day is kept, and none is taken once that day's first game has tipped.
 - Projections, weekly: frozen when the week starts (Versus projection). Per entity: the per-game mean — the preseason
   PROJ AVG moving onto his games this season by games played (projections.blend, the site's one rule) — and the
-  game-to-game spread. The recap scales it by games actually played: proj_for(mean, sd, games).
+  game-to-game spread. The recap scales it by games actually played: proj_for(mean, sd, games). NBA teams: their game
+  model's mean and spread, and its week for 1..10 games (week_e), read straight off (2026-12-05).
 """
 from datetime import date, datetime, timedelta, timezone
+
+from psycopg2.extras import Json
 
 from . import engine, projections, winprob
 from . import scoring as scoring_mod
@@ -43,15 +46,20 @@ def init_schema(cur) -> None:
             PRIMARY KEY (scenario, week, entity_id)
         )
     """)
+    # NBA teams (2026-12-05): the week's expected score for 1..10 games from the team's game model (lineup.team_game_dist)
+    cur.execute("ALTER TABLE fantasy_proj_week ADD COLUMN IF NOT EXISTS week_e JSONB")
 
 
 blend = projections.blend  # the one blend rule (projections.py)
 
 
-def proj_for(mean: float | None, sd: float | None, games: int) -> float:
-    """Projected weekly score (best game of the week) for the games he actually played: 0 games → 0."""
+def proj_for(mean: float | None, sd: float | None, games: int, week_e: list | None = None) -> float:
+    """Projected weekly score (best game of the week) for the games he actually played: 0 games → 0. An NBA team
+    (week_e: its game model's week for 1..10 games, frozen at the week's start) reads it straight off."""
     if not games or mean is None:
         return 0.0
+    if week_e:
+        return round(week_e[min(games, len(week_e)) - 1], 1)
     return round(mean + (sd or 0.35 * mean) * C_MAX[min(games, len(C_MAX) - 1)], 1)
 
 
@@ -221,6 +229,8 @@ def _spread_scores(cur, season: str, since, before, rules) -> dict:
 
 def take_proj(cur, scenario: str) -> int:
     """Freeze this week's projections once, on or after the week's first day (the 3 AM run: before its games)."""
+    from .lineup import team_game_dist
+    from . import team_game
     lg = engine.league(cur, scenario)
     today = engine.as_of(lg)
     weeks = engine.weeks_for_league(cur, lg)
@@ -249,18 +259,23 @@ def take_proj(cur, scenario: str) -> int:
     n = 0
     for eid in set(pre) | set(recent):
         games = recent.get(eid, [])
-        if v2_in is not None and pre.get(eid) is not None:
-            mean = projections.blend_v2(pre.get(eid), v2_in.get(eid), rules,
-                                        None if eid in team_ids else (curve.get(eid) or {}).get("clutch_pg") or 0.0)
+        week_e = None
+        if eid in team_ids:  # an NBA team: its game model's mean, swing and week by games (lineup.team_game_dist, 2026-12-05)
+            t_ = team_game_dist(cur, season, today, rules, eid)["totals"]
+            mean, sd = float(t_.mean()), float(t_.std())
+            week_e = team_game.curve(t_, rules["team"]["week"])["e"]
         else:
-            mean = blend(pre.get(eid), games)
-        if mean is None:
-            continue
-        sd = projections.game_cv(curve.get(eid), spread.get(eid, [])) * mean  # his swing: last 20 weeks (projections.game_cv)
-        cur.execute("""INSERT INTO fantasy_proj_week (scenario, week, entity_id, pre_avg, recent_avg, recent_games, game_mean, game_sd)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING""",
+            if v2_in is not None and pre.get(eid) is not None:
+                mean = projections.blend_v2(pre.get(eid), v2_in.get(eid), rules, (curve.get(eid) or {}).get("clutch_pg") or 0.0)
+            else:
+                mean = blend(pre.get(eid), games)
+            if mean is None:
+                continue
+            sd = projections.game_cv(curve.get(eid), spread.get(eid, [])) * mean  # his swing: last 20 weeks (projections.game_cv)
+        cur.execute("""INSERT INTO fantasy_proj_week (scenario, week, entity_id, pre_avg, recent_avg, recent_games, game_mean, game_sd, week_e)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING""",
                     (scenario, w["week"], eid, pre.get(eid), (sum(games) / len(games)) if games else None, len(games),
-                     round(mean, 3), round(sd, 3)))
+                     round(mean, 3), round(sd, 3), Json(week_e) if week_e else None))
         n += 1
     return n
 
