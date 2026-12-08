@@ -457,6 +457,12 @@ the real 2 — one landed Dec 4) and the Championship was one 7-game week instea
 *Protected by:* `test_week_projection.py::test_return_week_counts_only_games_after_the_return_date`,
 `tests/test_team_game.py::test_team_weeks_follow_the_schedule`.
 
+**2026-12-07 · Injury feed backups.** ESPN refused our server with 403 on every injury sync from Dec 2 (the list sat
+frozen; it still answers the Mac). Two backups: the server tries ESPN's second host (site.web.api.espn.com) after the
+first, and the Mac relays the feed (`scripts/injury_relay.py`, launchd every 15 min while awake, skipped when the
+site's list synced in the last 30 min) to `POST /nba/admin/injuries/push`, synced under the same rules — an empty feed
+never wipes the list. *Protected by:* `tests/test_injury_backup.py`.
+
 **2026-10-19 · One lock countdown.** Home, Roster and Players show the same LockClock from one lock time
 (`lineup.first_lock`: 5 min before the week's first game).
 

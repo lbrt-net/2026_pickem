@@ -21,7 +21,9 @@ Every place a TEAM is projected (week projection, win chance, a game in progress
 weekly projection log, preseason PROJ MAX / MAX low / high) draws its 7 scoring stats together with the 2017-26 shape
 and scores them by the rules (`team_game.py`; DECISIONS 2026-12-05). Preseason PROJ MAX / low / high are stored: they
 pick up the new shape only when the team pool is reloaded (commissioner's call); their weeks (game counts, PROJ
-MAX) follow the schedule after every injury pull since 2026-12-07, like players'. Shape rebuild:
+MAX) follow the schedule after every injury pull since 2026-12-07, like players'. Injury pulls: ESPN 403s the server
+since Dec 2 — backups since 2026-12-07 (second ESPN host; Mac relay `scripts/injury_relay.py`, launchd
+net.lbrt.injury-relay, every 15 min while the Mac is awake). Shape rebuild:
 `scripts/team_game_shape/` (extract.py → official.py → build.py → fit.py, TEAM_SHAPE_DATA = a scratch folder).
 
 ## TODO FIRST: every background job safe with two app copies (2026-11-30)

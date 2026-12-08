@@ -19,6 +19,8 @@ import requests
 from backend.db import get_db
 
 FEED_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"
+# Same feed on ESPN's other host, tried when the first refuses (2026-12-07: site.api 403s our server since Dec 2)
+FEED_URLS = [FEED_URL, "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"]
 HEADERS = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) "
                          "Chrome/126.0 Safari/537.36"}
 RETRY_WAITS = [30, 60, 120]
@@ -38,12 +40,13 @@ def fetch() -> dict:
     for wait in [0] + RETRY_WAITS:
         if wait:
             time.sleep(wait)
-        try:
-            r = requests.get(FEED_URL, headers=HEADERS, timeout=30)
-            r.raise_for_status()
-            return r.json()
-        except (requests.RequestException, ValueError) as e:
-            last = e
+        for url in FEED_URLS:
+            try:
+                r = requests.get(url, headers=HEADERS, timeout=30)
+                r.raise_for_status()
+                return r.json()
+            except (requests.RequestException, ValueError) as e:
+                last = e
     raise RuntimeError(f"injury feed failed: {last}")
 
 
@@ -87,6 +90,8 @@ def match(rows: list[dict], idx: dict) -> None:
 
 
 def sync(trigger: str = "scheduled", payload: dict | None = None) -> dict:
+    """payload: ESPN's feed fetched elsewhere — the Mac relay (scripts/injury_relay.py → POST /nba/admin/injuries/push,
+    2026-12-07: ESPN refuses our server with 403). Same rules as our own fetch, empty feed refused included."""
     conn = get_db()
     try:
         with conn.cursor() as cur:
@@ -98,7 +103,7 @@ def sync(trigger: str = "scheduled", payload: dict | None = None) -> dict:
                 # one, so a change is saved once (nba_injury_events_once)
                 slot = datetime.fromtimestamp(time.time() // 300 * 300, timezone.utc)
                 rows = parse(payload if payload is not None else fetch())
-                if payload is None and not rows:
+                if not rows:
                     raise RuntimeError("feed returned no injuries — keeping the last list")
                 match(rows, _players(cur))
                 cur.execute("SELECT player_id, espn_id, name, team, status, injury, return_date, comment FROM nba_injuries")

@@ -378,6 +378,14 @@ async def sync_injuries(request: Request):
     return await asyncio.to_thread(injuries.sync, "manual")
 
 
+@router.post("/admin/injuries/push")
+async def push_injuries(request: Request, payload: dict = Body(...)):
+    """Backup feed (2026-12-07): ESPN's injury JSON fetched on the Mac (scripts/injury_relay.py) when ESPN refuses our
+    server (403). Synced exactly like our own fetch. Script key."""
+    require_admin(request)
+    return await asyncio.to_thread(injuries.sync, "mac", payload)
+
+
 @router.get("/admin/schedule/status")
 async def schedule_status(request: Request):
     """Recent sync runs, recent changes, and game counts by status."""
