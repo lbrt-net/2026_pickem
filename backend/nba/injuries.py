@@ -175,7 +175,8 @@ def record(cur, events: list[dict], slot: datetime | None = None) -> None:
 
 def _reapply_schedule() -> dict:
     """Injuries changed: rebuild each player's per-week projection (weeks before an Out player's return date = 0, his
-    return week = only the games from that date on), so the pop-up's Out weeks and PROJ MAX follow the current report.
+    return week = only the games from that date on), so the pop-up's Out weeks and PROJ MAX follow the current report;
+    the NBA teams' weeks are rebuilt on the same schedule (projections.reapply_team_schedule).
     Each season with projections on its own; the result (or the error) goes back in the sync's response."""
     import logging
     from backend.fantasy_2026_27 import board, projections
@@ -189,6 +190,8 @@ def _reapply_schedule() -> dict:
             try:
                 with conn.cursor() as cur:
                     out[season] = projections.apply_schedule(cur, season)
+                    # NBA teams' weeks on the same schedule (2026-12-07: they stayed as loaded preseason — Cup week 3 vs 2)
+                    out[season]["teams"] = projections.reapply_team_schedule(cur, season)["teams"]
                 conn.commit()
             except Exception as e:  # noqa: BLE001 — the injury list is saved either way
                 conn.rollback()

@@ -422,7 +422,8 @@ rules — the thresholds make the shape; no game totals are resampled. Built by 
   leagues add them), a game in progress (its stats so far + the rest of the game drawn the same way, swings × √share
   left — before and in the 4th), the per-game number shown under each game, the weekly projection log, and the
   preseason PROJ MAX / MAX low / high (`apply_team_schedule`: the same draws, points allowed moved so the average game
-  is the stored roster-defense PROJ AVG; stored numbers change only when the team pool is reloaded).
+  is the stored roster-defense PROJ AVG; the curve changes only when the team pool is reloaded, its weeks follow the
+  schedule after every injury pull — 2026-12-07).
 - Anchor (team-seasons centred on their own averages): 2017-26 real vs model 30+ 21.7% / 21.8%, 35+ 13.2 / 13.2,
   38.5+ 6.7 / 6.5, 42+ 2.4 / 2.2; components independent: 38.5+ 3.2%.
 *Protected by:* `tests/test_team_game.py` (2021-26 shares vs real, independent misses, never negative, scorer = rules,
@@ -449,7 +450,12 @@ wide misses ran against what the projections said, 1+ Game % against who played)
 
 **2026-10-19 · Injury weeks follow the current report.** After every injury pull the per-week projections are rebuilt:
 weeks ending before an Out player's return date are 0, and his return week counts only the games from that date on.
-*Protected by:* `test_week_projection.py::test_return_week_counts_only_games_after_the_return_date`.
+**2026-12-07 · NBA teams too:** the same pull rebuilds each NBA team's weeks (games, projection, PROJ MAX / MAX low /
+high) from its stored curve on the schedule and league weeks as they stand (`projections.reapply_team_schedule`). They
+had stayed as loaded preseason: the Cup's 2 unscheduled games were both guessed into Dec 7–13 (Hawks card 3 games vs
+the real 2 — one landed Dec 4) and the Championship was one 7-game week instead of 2 legs.
+*Protected by:* `test_week_projection.py::test_return_week_counts_only_games_after_the_return_date`,
+`tests/test_team_game.py::test_team_weeks_follow_the_schedule`.
 
 **2026-10-19 · One lock countdown.** Home, Roster and Players show the same LockClock from one lock time
 (`lineup.first_lock`: 5 min before the week's first game).

@@ -11,8 +11,9 @@
   availability (availability.py: chance of a zero-game week, else each game with chance q; season-ending injuries
   left out) give the chance he plays 0..n games, and the curve at each count is weighted by it; weeks before a
   current injury's return date are 0; PROJ MAX is the average over the season's weeks (playoff weeks included, fused
-  2-week periods as one week). Projections are made once, before the season: apply_schedule runs at load
-  time and stores the result (proj_max, proj_weeks); nothing is recomputed during the season.
+  2-week periods as one week). The curves are made once, before the season; the weeks (proj_weeks, proj_max) are
+  rebuilt on the schedule as it stands after every injury pull — players by apply_schedule, NBA teams by
+  reapply_team_schedule (nba/injuries.py).
 - Built offline (scripts/projection_study/, rules in PROJECTIONS.md) and loaded with
   scripts/load_projections.py → POST /fantasy/2026_27/admin/pool.
 - A season with no pool rows behaves exactly as before (pool = every player in fantasy_players,
@@ -526,15 +527,39 @@ def apply_team_schedule(cur, season: str, rules_team: dict | None = None) -> dic
         dist = team_game_dist(cur, season, date.today(), {"team": side}, r["team"])
         mean = team_game.centre(dist["mean"], side, r["proj_avg"], dist["scale"]) if r["proj_avg"] is not None else dist["mean"]
         totals = team_game.score(side, team_game.draw(mean, team_game.normal_scores(20000, seed=0), dist["scale"]))
-        c = team_game.curve(totals, side["week"])
-        wp = week_projection(c, tg[r["team"]], weeks)
-        played = [x for x in wp if x["games"]]
-        cur.execute("""UPDATE fantasy_team_pool SET proj_week = %s, proj_weeks = %s, proj_max = %s, max_low = %s, max_high = %s
-                       WHERE season = %s AND team = %s""",
-                    (Json(c), Json(wp), round(sum(x["e"] for x in wp) / len(wp), 2),
-                     round(sum(x["p25"] for x in played) / len(played), 2) if played else None,
-                     round(sum(x["p90"] for x in played) / len(played), 2) if played else None, season, r["team"]))
+        _team_weeks(cur, season, r["team"], team_game.curve(totals, side["week"]), tg[r["team"]], weeks)
         n += 1
+    return {"teams": n, "weeks": len(weeks)}
+
+
+def _team_weeks(cur, season: str, team: str, curve: dict, games_by_week: dict, weeks: list[dict]) -> None:
+    """Write one NBA team's curve, per-week projection, PROJ MAX (the weeks' average) and MAX low / high (the weeks'
+    average p25 / p90 over the weeks it has games)."""
+    wp = week_projection(curve, games_by_week, weeks)
+    played = [x for x in wp if x["games"]]
+    cur.execute("""UPDATE fantasy_team_pool SET proj_week = %s, proj_weeks = %s, proj_max = %s, max_low = %s, max_high = %s
+                   WHERE season = %s AND team = %s""",
+                (Json(curve), Json(wp), round(sum(x["e"] for x in wp) / len(wp), 2),
+                 round(sum(x["p25"] for x in played) / len(played), 2) if played else None,
+                 round(sum(x["p90"] for x in played) / len(played), 2) if played else None, season, team))
+
+
+def reapply_team_schedule(cur, season: str) -> dict:
+    """The NBA teams' side of apply_schedule, run with it after every injury pull (2026-12-07): each team's per-week
+    games and projection, PROJ MAX and MAX low / high rebuilt from its stored curve on the schedule and the league's
+    weeks as they stand now. Before, they stayed as the team pool was loaded: preseason, the Cup's makeup games were
+    guessed into the Cup final's week (every team read 3 games Dec 7–13 against the real 2) and the Championship was
+    one 2-week week. The curve itself (the game model) changes only when the team pool is reloaded."""
+    weeks = season_weeks(cur, season)
+    if not weeks:
+        return {"teams": 0, "note": f"no schedule loaded for {season}"}
+    tg = team_games(cur, season, weeks)
+    cur.execute("SELECT team, proj_week FROM fantasy_team_pool WHERE season = %s AND proj_week IS NOT NULL", (season,))
+    n = 0
+    for r in cur.fetchall():
+        if r["team"] in tg:
+            _team_weeks(cur, season, r["team"], r["proj_week"], tg[r["team"]], weeks)
+            n += 1
     return {"teams": n, "weeks": len(weeks)}
 
 

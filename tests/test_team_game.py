@@ -67,3 +67,35 @@ def test_recap_reads_a_teams_frozen_week():
     assert proj_for(20.0, 11.0, 2, [20.0, 28.4, 31.2]) == 28.4
     assert proj_for(20.0, 11.0, 5, [20.0, 28.4, 31.2]) == 31.2   # more games than frozen: the last
     assert proj_for(20.0, 11.0, 0, [20.0, 28.4, 31.2]) == 0.0
+
+
+def test_team_weeks_follow_the_schedule(monkeypatch):
+    """2026-12-07: the Hawks' card read 3 games Dec 7–13 (the preseason guess at the Cup's makeup games) while the
+    schedule and Jalen Johnson's card read 2. After an injury pull a team's weeks are rebuilt from its stored curve on
+    the schedule as it stands, like a player's."""
+    from datetime import date
+    from backend.fantasy_2026_27 import projections
+
+    weeks = [{"week": 7, "start": date(2026, 11, 30), "end": date(2026, 12, 6)},
+             {"week": 8, "start": date(2026, 12, 7), "end": date(2026, 12, 13)}]
+    curve = {"e": [17.7, 23.8, 27.3, 29.6], "p25": [9.0, 16.0, 20.0, 23.0], "p90": [30.0, 35.0, 38.0, 40.0], "avg": 17.7}
+    monkeypatch.setattr(projections, "season_weeks", lambda cur, season: weeks)
+    monkeypatch.setattr(projections, "team_games", lambda cur, season, w: {"ATL": {7: 3, 8: 2}})
+
+    class Cur:
+        def __init__(self):
+            self.updates = []
+
+        def execute(self, sql, params=None):
+            if sql.lstrip().startswith("UPDATE"):
+                self.updates.append(params)
+
+        def fetchall(self):
+            return [{"team": "ATL", "proj_week": curve}]
+
+    cur = Cur()
+    assert projections.reapply_team_schedule(cur, "2026-27") == {"teams": 1, "weeks": 2}
+    (stored_curve, wp, proj_max, low, high, season, team), = cur.updates
+    assert stored_curve.adapted == curve                               # the curve is kept, only the weeks move
+    assert [(w["week"], w["games"], w["e"]) for w in wp.adapted] == [(7, 3, 27.3), (8, 2, 23.8)]
+    assert (proj_max, low, high, team) == (25.55, 18.0, 36.5, "ATL")
