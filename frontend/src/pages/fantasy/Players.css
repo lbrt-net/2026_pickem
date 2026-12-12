@@ -150,15 +150,24 @@
 .pl-filters .pl-tools { padding: 0; }
 .pl-filters .dr-search { align-self: stretch; height: auto; box-sizing: border-box; padding-block: 0; }
 
-/* Phone (2026-12-12): Total shows on Players (the Draft Room's phone rule hides it there, and that rule reached this
-   table too); the button column is narrower to make room */
+/* Phone (2026-12-12, commissioner): every column stays (Total, GP, the low–high bar — the Draft Room's phone rule had
+   hidden them on this table too) and the table scrolls sideways under the picture + name, which stay pinned (as the
+   Schedule view does) */
 @media (max-width: 760px) {
-  .pl-table .c-tot { display: table-cell; }
-  .pl-table .w-n { width: 42px; } .pl-table .w-tot { width: 48px; }
+  .pl-table:not(.pl-sched) { width: max-content; min-width: 100%; }
+  .pl-table .c-avg, .pl-table .c-gp, .pl-table .c-tot, .pl-table td.bar { display: table-cell; }
+  .pl-table .w-bar { display: table-cell; width: 200px; }
+  .pl-table:not(.pl-sched) .who { width: 140px; }
+  .pl-table .w-n { width: 50px; } .pl-table .w-gp { width: 40px; } .pl-table .w-tot { width: 56px; } .pl-table .w-wk { width: 52px; }
   .pl-table .num { padding-inline: 4px; } .pl-table th.num { padding-inline: 2px; }
-  .pl-table .act { width: 55px; padding-left: 4px; }
-  .pl-table .hs { width: 36px; }
+  .pl-table .act { width: 60px; padding-left: 4px; }
   .pl-table .dr-sort-arrow { width: auto; margin-left: 1px; }  /* an empty 13px arrow slot had pushed MAX / TOTAL onto two lines */
+  .pl-table:not(.pl-sched) .hs, .pl-table:not(.pl-sched) .who { position: sticky; z-index: 1; background: var(--surface); }
+  .pl-table:not(.pl-sched) .hs { left: 0; }
+  .pl-table:not(.pl-sched) .who { left: 40px; box-shadow: 1px 0 0 var(--border); }
+  .pl-table:not(.pl-sched) thead th.hs, .pl-table:not(.pl-sched) thead th.who { z-index: 3; background: var(--surface-2); }
+  .pl-table:not(.pl-sched) tr.lc-row td.hs { background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 22%, var(--surface)), color-mix(in srgb, var(--tc) 19%, var(--surface))); }
+  .pl-table:not(.pl-sched) tr.lc-row td.who { background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 19%, var(--surface)), color-mix(in srgb, var(--tc) 11%, var(--surface))); }
 }
 
 /* Phone (2026-12-12): less screen before the list — tabs on one line, position + search share a row, the who
