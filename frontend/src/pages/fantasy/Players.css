@@ -149,3 +149,25 @@
 .pl-filters { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
 .pl-filters .pl-tools { padding: 0; }
 .pl-filters .dr-search { align-self: stretch; height: auto; box-sizing: border-box; padding-block: 0; }
+
+/* Phone (2026-12-12): Total shows on Players (the Draft Room's phone rule hides it there, and that rule reached this
+   table too); the button column is narrower to make room */
+@media (max-width: 760px) {
+  .pl-table .c-tot { display: table-cell; }
+  .pl-table .w-n { width: 42px; } .pl-table .w-tot { width: 48px; }
+  .pl-table .num { padding-inline: 4px; } .pl-table th.num { padding-inline: 2px; }
+  .pl-table .act { width: 55px; padding-left: 4px; }
+  .pl-table .hs { width: 36px; }
+  .pl-table .dr-sort-arrow { width: auto; margin-left: 1px; }  /* an empty 13px arrow slot had pushed MAX / TOTAL onto two lines */
+}
+
+/* Phone (2026-12-12): less screen before the list — tabs on one line, position + search share a row, the who
+   switch on one line (My team + FA had wrapped), tighter gaps */
+@media (max-width: 760px) {
+  .pl-tabrow .lc-tabs { gap: 0; }
+  .pl-tabrow .lc-tabs button { height: 34px; padding: 0 7px; font-size: 14px; }
+  .pl-filters { gap: 6px; padding: 8px 10px; }
+  .pl-filters .pl-tools:first-child { flex-wrap: nowrap; }
+  .pl-filters .pl-tools:first-child .dr-search { flex: 1; min-width: 0; width: auto; }
+  .pl-filters .lc-sw button { padding: 0 7px; white-space: nowrap; }
+}
