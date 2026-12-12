@@ -45,3 +45,16 @@
 .la-ev { grid-template-columns: 22px 52px minmax(0, 1fr) 46px; }
 .la-mv { grid-template-columns: 16px 18px 30px minmax(0, 1fr) 28px 40px; }
 .la-cols .la-gh { justify-self: end; white-space: nowrap; }
+
+/* Phones (2026-12-12): at 390px the player names had 18px ("D. S"). Narrower team-tag and date columns and tighter
+   gaps give names ~95px (the longest initial + last name measured 74–90px). */
+@media (max-width: 600px) {
+  .la-ev { grid-template-columns: 22px 40px minmax(0, 1fr) 36px; column-gap: 6px; padding: 7px 10px; }
+  .la-who { font-size: 12px; text-overflow: clip; }
+  .la-mv { gap: 4px; grid-template-columns: 16px 18px 30px minmax(0, 1fr) 16px 30px; }
+  .la-n { font-size: 12px; }
+  .la-when { font-size: 11px; }
+  /* "via waivers / via trade" goes under the name instead of beside it */
+  .la-nm { flex-direction: column; align-items: flex-start; gap: 0; white-space: nowrap; }
+  .la-via { font-size: 11px; }
+}

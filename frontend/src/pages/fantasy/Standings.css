@@ -11,7 +11,7 @@
 .st-btn:disabled { opacity: 0.45; cursor: default; }
 .st-link { margin-left: auto; font: 600 13px var(--font-body); color: var(--text); text-decoration: underline; }
 .st-card { border-radius: 12px; overflow-x: auto; background: var(--surface); }
-.st-table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.st-table { width: 100%; min-width: 950px; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
 .st-table th { height: 30px; padding: 0 10px; background: var(--surface-2); font: 500 11px var(--font-body); letter-spacing: 0.12em; text-transform: uppercase; text-align: right; white-space: nowrap; }
 .st-table td { height: 52px; padding: 0 10px; border-bottom: 1px solid rgba(0,0,0,.35); font: 600 var(--fs-base) var(--font-body); text-align: right; }
 .st-table tr:last-child td { border-bottom: 0; }
@@ -36,3 +36,7 @@
 /* sortable headers (2026-11-01): the header text is the button; the sorted column underlined */
 .st-table th.st-sort button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .st-table th.st-sort.on button { text-decoration: underline; text-underline-offset: 4px; }
+
+/* 2026-12-12 (phone): the fixed columns add up to 724px, and Team only got what was left of the old 760px minimum
+   (36px), so names ran under W-L. The minimum now leaves Team at least ~225px (longest name + icon = 195px); a phone
+   scrolls the table sideways. */

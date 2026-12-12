@@ -95,7 +95,10 @@ export default function LeagueActivity({ teams, preDraft }) {
     if (!box || !m) return undefined;
     const fit = () => {
       const head = box.querySelector(".hm-head");
-      let room = box.clientHeight - (head ? head.offsetHeight : 0);
+      // phones (one column, 2026-12-12): the box isn't held to the Recap's height, it's only as tall as what's in it
+      // (empty at first = no room = nothing shown); its max-height is the room there
+      const cap = parseFloat(getComputedStyle(box).maxHeight);
+      let room = (Number.isFinite(cap) ? cap : box.clientHeight) - (head ? head.offsetHeight : 0);
       const take = [];
       for (const el of m.children) {
         const h = el.getBoundingClientRect().height;
