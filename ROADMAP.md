@@ -7,6 +7,13 @@ Extra live snapshots from the second copy (Nov 23–30, ~2x rows per game minute
 table. One-time cleanup, run by the commissioner in the Railway console: backup first, `df -h` check, small batches,
 CHECKPOINT between (see the disk TODO below). Never in startup code.
 
+## TODO next season (2027-28): the NBA Cup final counts (commissioner, 2026-12-11)
+Rule for next year: the Cup final counts as a regular-season game for fantasy, so its stats score and it counts in
+game counts. In 2026-27 it doesn't: the final (0062600001, BOS–SAS, Dec 11) is stored as game_type `cup_final`, and
+every fantasy query reads only `regular`, so it scored nothing. To do: count `cup_final` everywhere fantasy reads
+`game_type = 'regular'` (scoring, week game counts, projections' weeks: the two finalists play 83, unknown until the
+semis, like the other knockout placeholders) and write it into the league rules.
+
 ## Logo (live 2026-11-30, interim files)
 Live from the artist's interim vector files (LBRT_Logo_12-1-26/); final SVGs are coming. To swap them in: drop the
 new folder in the repo root, then rebuild from the new Logo_1 / Logo_2 SVGs the same way —
