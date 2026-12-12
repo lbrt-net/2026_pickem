@@ -7,8 +7,14 @@ Extra live snapshots from the second copy (Nov 23–30, ~2x rows per game minute
 table. One-time cleanup, run by the commissioner in the Railway console: backup first, `df -h` check, small batches,
 CHECKPOINT between (see the disk TODO below). Never in startup code.
 
-## TODO next season (2027-28): the NBA Cup final counts (commissioner, 2026-12-11)
-Rule for next year: the Cup final counts as a regular-season game for fantasy, so its stats score and it counts in
+## TODO next season (2027-28) (commissioner, 2026-12-11)
+**Positional flexibility, research first.** Today every player has exactly one position: the pool's role-based G / F / C
+(league vote 2026-10-17, DECISIONS "Positions"). Research letting a player qualify at more than one: how he would earn
+each spot (games or minutes in that role, the official listing, combo labels like G-F), and what it changes:
+replacement levels, PROJ MAX by position, Rec bid and draft prices, legal lineups, Flex, and lineup locks. Bring the
+findings to the league before the 2027-28 draft.
+
+**The NBA Cup final counts.** Rule for next year: the Cup final counts as a regular-season game for fantasy, so its stats score and it counts in
 game counts. In 2026-27 it doesn't: the final (0062600001, BOS–SAS, Dec 11) is stored as game_type `cup_final`, and
 every fantasy query reads only `regular`, so it scored nothing. To do: count `cup_final` everywhere fantasy reads
 `game_type = 'regular'` (scoring, week game counts, projections' weeks: the two finalists play 83, unknown until the
