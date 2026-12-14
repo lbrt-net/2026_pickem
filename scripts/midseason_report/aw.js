@@ -61,6 +61,9 @@
       const row = e.target.closest(".r:not(.win), .ru"); if (!row) return;
       const k = (row.querySelector(".rk") || {}).textContent; if (!k) return;
       root.querySelectorAll(".pv").forEach(v => v.hidden = v.dataset.r !== k.trim());
+      // that place's own team colors (its :root variables, data-root), not the 1st place's (2026-12-13)
+      const on = [...root.querySelectorAll(".pv")].find(v => !v.hidden);
+      (on?.dataset.root || "").split(";").forEach(d => { const i = d.indexOf(":"); if (i > 0) root.host.style.setProperty(d.slice(0, i).trim(), d.slice(i + 1).trim()); });
     });
     // Same lineup / Revolving door bubbles: name, weeks and games in a comic label above the bubble
     if (root.querySelector(".bub")) root.addEventListener("mouseover", e => {

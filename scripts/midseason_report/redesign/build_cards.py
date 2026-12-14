@@ -6,7 +6,7 @@ scales it to the column. A card that fails to build is left out, and that award 
 Cards: the 4 MVP groups, Most improved, Top rookie, Sixth man, All-Fantasy, and the superlatives Biggest game,
 Best game on the bench, Steadiest player, Most up-and-down, Same lineup, Revolving door, One-man team, Most balanced, Healthiest roster, Most games missed, Just for fun, Best pickup, Unluckiest, Stuck with the draft. Every other superlative stays as it is.
 """
-import json, os, re, subprocess, sys, urllib.request
+import html as html_mod, json, os, re, subprocess, sys, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.getcwd()
@@ -81,6 +81,8 @@ document.addEventListener("click", e => {
   const row = e.target.closest(".r:not(.win), .ru"); if (!row) return;
   const k = (row.querySelector(".rk") || {}).textContent; if (!k) return;
   document.querySelectorAll(".pv").forEach(v => v.hidden = v.dataset.r !== k.trim());
+  const on = [...document.querySelectorAll(".pv")].find(v => !v.hidden);
+  (on?.dataset.root || "").split(";").forEach(d => { const i = d.indexOf(":"); if (i > 0) document.documentElement.style.setProperty(d.slice(0, i).trim(), d.slice(i + 1).trim()); });
 });</script>"""
 ORIG = json.load(open("report.json"))
 ORIG["oneman"] = ORIG.get("balance", [])[::-1]
@@ -141,7 +143,10 @@ def build(name, steps, fname):
         if not with_place(name, k): break
         for st in steps: run(*st)
         h, b = split(open(os.path.join(S, fname)).read())
-        heads.append(h); bodies.append(f'<div class="pv" data-r="{k}"{"" if k == 1 else " hidden"}>{b}</div>')
+        # this version's own :root variables (its place's team colors), applied by the switch when it's shown — the
+        # one stylesheet keeps only the first version's :root (2026-12-13: a 3rd place showed the 1st place's colors)
+        own = ";".join(d.strip() for blk in re.findall(r":root\s*\{([^{}]*)\}", h) for d in blk.split(";") if d.strip().startswith("--"))
+        heads.append(h); bodies.append(f'<div class="pv" data-r="{k}" data-root="{html_mod.escape(own, quote=True)}"{"" if k == 1 else " hidden"}>{b}</div>')
     json.dump(ORIG, open("report.json", "w"))
     # one stylesheet: every version holds the same three players, so the same team rules (only their order differs);
     # rules a later version adds that the first lacks are appended
