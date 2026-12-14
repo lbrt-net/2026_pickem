@@ -28,6 +28,16 @@ Projected percentiles rank against the top 120 players by projected MAX (who get
 100th-ranked player sits near the bottom. *Protected by:*
 tests/integration/test_player_page.py.
 
+**2026-12-13 · The pop-up's week strip scrolls through the whole season.** The strip at the bottom of the pop-up
+holds every fantasy week, played and to come, and scrolls sideways: swipe on a phone; on a desktop drag it, scroll the
+mouse wheel or press the arrow keys (one week per press), with ‹ › at the edges (hidden at either end). It opens with the
+current week in view (3 played weeks before it on a desktop, 1 on a phone) and shaded. A played week shows its MAX
+(his best game) big, each game's points in order below it (exact, "out" for a missed game, "N left" in the current
+week), then the projection. A week to come shows its games and projection, as before. The strip keeps its height
+(110 px, one line per row): short week names ("Week 18", "Championship"; the dates tell the two legs apart), and a
+name or game list too long for its cell shrinks its own type instead of wrapping. The dot chart is unchanged.
+*Protected by:* none.
+
 ## League rules
 
 **2026-10-08 · Auction all-in is allowed.** A team can spend everything on one player. Once it can't afford the

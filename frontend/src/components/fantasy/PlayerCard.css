@@ -69,16 +69,24 @@
 .ppg.pc-ppg .pc-ppg-dial svg { display: block; width: 100%; height: auto; max-height: 200px; }
 .pc-card { box-sizing: border-box; }
 
-/* schedule strip: the next 8 fantasy weeks, one cell each */
-.pc-sched { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-top: 1px solid var(--border-subtle); }
+.pc-sched-wrap { display: flex; border-top: 1px solid var(--border-subtle); }
+/* every week in one row, 8 on screen (4 on phones), sideways: swipe / drag / wheel / ‹ › / arrow keys (2026-12-13) */
+.pc-sched { flex: 1; min-width: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; cursor: grab; }
+.pc-sched::-webkit-scrollbar { display: none; }
+.pc-sched.drag { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.pc-sched .pc-wk { flex: 0 0 calc(100% / 8); scroll-snap-align: start; }
+.pc-sched-btn { flex: 0 0 18px; padding: 0; border: 0; background: transparent; color: var(--text); font: 600 18px var(--font-body); cursor: pointer; }
+.pc-sched-btn.off { visibility: hidden; }
 .pc-wk { display: grid; justify-items: center; gap: 1px; padding: 9px 4px 11px; border-left: 1px solid var(--border-subtle); text-align: center; }
 .pc-wk:first-child { border-left: 0; }
-.pc-wk-l { font: 700 11px var(--font-display); letter-spacing: .1em; text-transform: uppercase; }
+.pc-wk-l { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 11px var(--font-display); letter-spacing: .1em; text-transform: uppercase; }
 .pc-wk-d { font-size: 11px; white-space: nowrap; }
 .pc-wk b { margin-top: 4px; font: 700 26px/1 var(--font-display); }
 .pc-wk-g { font-size: 11px; }
 .pc-wk-p { margin-top: 3px; font-size: 12px; font-style: italic; }
 .pc-wk.out b, .pc-wk.out .pc-wk-p { color: var(--accent-red); font-style: normal; }
+.pc-wk.now { background: var(--surface-2); }
+.pc-wk-fp { max-width: 100%; white-space: nowrap; overflow: hidden; }
 .pc-loading { height: 420px; border-top: 1px solid var(--border-subtle); } /* the header pieces' space while they load: no flash of the old card */
 
 /* Phone (2026-10-15): one column — MAX / AVG and the weekly-bests chart; the wheel is left out (it's on the player
@@ -88,8 +96,7 @@
   .ppg.pc-ppg .pc-ppg-dial { display: none; }
   .ppg.pc-ppg .m2 .duo-s b { font-size: 44px; }
   .ppg.pc-ppg .m2 .duo-s.avg b { font-size: 34px; }
-  .pc-sched { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .pc-wk:nth-child(n+5) { display: none; }
+  .pc-sched .pc-wk { flex-basis: calc(100% / 4); }
 }
 
 /* 2026-27 projected over actual, compressed; scrolls sideways (2026-10-20) */

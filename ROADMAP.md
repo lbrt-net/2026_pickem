@@ -11,6 +11,8 @@ The plan of attack, decisions made, and decisions still open. Update this file a
    RIGHT NOW, in the last week or the current game; today that's convoluted and takes lots of pages (the player
    page). The pop-up needs to carry some info from the last game, on desktop and mobile, without bloating the
    limited room it has.
+   Built (not pushed): the week strip at the bottom now scrolls through every week, played weeks showing MAX and each
+   game's points (DECISIONS "Player page", 2026-12-13). Same height as before.
 3. Look at how we do live updates on the site, and how the page updates while a user is connected in various
    states. Does tab active / inactive matter?
 4. Minor bug fixes / enhancements in the mid-season report.

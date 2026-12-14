@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CARD_EVENT, getCardActions } from "./cardEvents";
 import { API_BASE, TEST_SEASON, entityPath, seasonOf, useFantasyApi } from "./data";
@@ -57,9 +57,8 @@ function Breakdown({ bd, rules }) {
 // The pop-up is a glance and never scrolls (commissioner, 2026-10-14): summaries and the last few weeks / games only;
 // every week, the full game log and the rest live on the player page.
 const RECENT = 5;
-const STRIP = 8; // weeks in the pop-up's schedule strip
 
-// The schedule, condensed: his next STRIP fantasy weeks — dates, his NBA team's games (big), the projection for the week.
+// The week strip (ScheduleStrip, below): every fantasy week, played and to come, scrolling sideways.
 // 2026-27 in two rows, projected over actual — the Overview's Seasons columns, compressed (scrolls sideways when
 // wider than the card). Players: fantasy points per game by category; NBA teams: per game by scoring part. (2026-10-20)
 const P_CATS = [["pts", "PTS"], ["fg3m", "3PTM"], ["clutch_pts", "Clutch"], ["fgx", "FG-"], ["ftx", "FT-"], ["blkd", "BLKD"],
@@ -145,26 +144,152 @@ function GamesByWeek({ hist, weeks, season }) {
   );
 }
 
-function ScheduleStrip({ proj, weeks }) {
-  if (!proj?.weeks?.length || !weeks?.length) return null;
-  const today = new Date().toISOString().slice(0, 10);
-  const byWeek = Object.fromEntries(proj.weeks.map(w => [w.week, w]));
-  const next = weeks.filter(w => w.end >= today && byWeek[w.week]).slice(0, STRIP);
-  if (!next.length) return null;
+// 2026-12-13 (commissioner: "have the ability to scroll through the weeks below"): every fantasy week in one row
+// that scrolls sideways, same height as before. A week with games played: his MAX for it (big), each game's fantasy
+// points in order ("out" for a game he missed, "N left" for games still to come), the projection in italics. A week
+// not started: games and projection, as before. Opens with STRIP_BEFORE played weeks to the left of the current
+// week. Phones swipe; desktop drags, scrolls (wheel / trackpad), clicks ‹ › or uses the arrow keys, a week a step.
+const STRIP_BEFORE = { 8: 3, 4: 1 }; // weeks on screen → played weeks shown before the current one
+// one line per cell: "Week 18" (the dates show it runs 2 weeks), "Championship" (each leg has its own dates)
+const wkName = w => (w.kind === "regular" ? `Week ${w.week}` : (w.label || `Week ${w.week}`).split(" · ")[0]);
+const fpText = v => (Number.isInteger(v) ? String(v) : v.toFixed(1)).replace("-", "−");
+function ScheduleStrip({ proj, weeks, games }) {
+  const ref = useRef(null);
+  const drag = useRef(null);
+  const [edge, setEdge] = useState({ l: false, r: false });
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+  const byWeek = Object.fromEntries((proj?.weeks || []).map(w => [w.week, w]));
+  const done = {}, left = {};
+  for (const g of games || []) {
+    if (g.week == null) continue;
+    if (g.up) left[g.week] = (left[g.week] || 0) + 1;
+    else (done[g.week] ||= []).push(g);
+  }
+  const list = (weeks || []).filter(w => byWeek[w.week] || done[w.week]);
+  const nowIdx = list.findIndex(w => w.end >= today);
+
+  const target = useRef(null); // the week a step is heading to, so quick presses add up instead of cutting each other short
+  const settle = useRef(0);
+  const cellW = () => ref.current?.firstElementChild?.getBoundingClientRect().width || 0;
+  const edges = () => {
+    const el = ref.current;
+    if (el) setEdge({ l: el.scrollLeft > 2, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+  };
+  const go = i => {
+    const el = ref.current, w = cellW();
+    if (!el || !w) return;
+    const last = Math.max(0, el.children.length - Math.round(el.clientWidth / w));
+    target.current = Math.min(Math.max(i, 0), last);
+    el.scrollTo({ left: el.children[target.current].offsetLeft - el.children[0].offsetLeft, behavior: "smooth" });
+  };
+  const step = d => { const w = cellW(); if (w) go((target.current ?? Math.round(ref.current.scrollLeft / w)) + d); };
+  const scrolled = () => {
+    edges();
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => { target.current = null; }, 200);
+  };
+
+  // first paint = final position: the current week in place before the strip shows
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !list.length) return;
+    const per = Math.round(el.clientWidth / (cellW() || 1));
+    const at = nowIdx < 0 ? list.length - 1 : Math.max(0, nowIdx - (STRIP_BEFORE[per] ?? 1));
+    el.scrollLeft = el.children[at].offsetLeft - el.children[0].offsetLeft;
+    edges();
+  }, [list.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a week's name and games stay on one line (a second line would make every week taller): the rare one that doesn't
+  // fit its cell (Quarterfinals, 4 games with halves, on a phone) shrinks its own type until it does — measured before paint
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const fit = () => el.querySelectorAll(".pc-wk-l, .pc-wk-fp").forEach(s => {
+      s.style.fontSize = "";
+      if (s.scrollWidth > s.clientWidth) s.style.fontSize = `${Math.floor((22 * s.clientWidth) / s.scrollWidth) / 2}px`;
+    });
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [list.length]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    // a mouse wheel scrolls up/down: one week per notch (trackpads' sideways swipes scroll natively)
+    let acc = 0, last = 0;
+    const wheel = e => {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      acc += e.deltaY;
+      if (Math.abs(acc) < 30 || Date.now() - last < 180) return;
+      step(Math.sign(acc)); acc = 0; last = Date.now();
+    };
+    const key = e => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      step(e.key === "ArrowLeft" ? -1 : 1);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("keydown", key);
+    return () => { el.removeEventListener("wheel", wheel); window.removeEventListener("keydown", key); };
+  }, [list.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!list.length) return null;
+  // desktop drag (mouse only; touch scrolls natively): snapping is off while dragging, then lands on the nearest week
+  const down = e => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    drag.current = { x: e.clientX, left: ref.current.scrollLeft };
+    ref.current.setPointerCapture(e.pointerId);
+    ref.current.classList.add("drag");
+  };
+  const move = e => { if (drag.current) ref.current.scrollLeft = drag.current.left - (e.clientX - drag.current.x); };
+  const up = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    const el = ref.current, w = cellW();
+    el.classList.remove("drag");
+    if (w) go(Math.round(el.scrollLeft / w));
+  };
+
   return (
-    <div className="pc-sched" aria-label="Schedule">
-      {next.map(w => {
-        const p = byWeek[w.week], out = p.games && p.plays === 0;
-        return (
-          <div key={w.week} className={`pc-wk${out ? " out" : ""}`}>
-            <span className="pc-wk-l">{w.label || `Week ${w.week}`}</span>
-            <span className="pc-wk-d">{range(w.start, w.end)}</span>
-            {/* the games he can play: 0 while he's out, only those from his return date on in the week he's back */}
-            <b>{p.can ?? p.games}</b><span className="pc-wk-g">{(p.can ?? p.games) === 1 ? "game" : "games"}</span>
-            <span className="pc-wk-p">{out ? "Out" : f1(p.e_on ?? p.e)}</span>
-          </div>
-        );
-      })}
+    <div className="pc-sched-wrap">
+      <button type="button" className={`pc-sched-btn${edge.l ? "" : " off"}`} aria-label="Earlier weeks" onClick={() => step(-1)}>‹</button>
+      <div className="pc-sched" ref={ref} aria-label="Weeks" onScroll={scrolled}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        {list.map((w, i) => {
+          const p = byWeek[w.week], out = p && p.games && p.plays === 0;
+          const rows = done[w.week];
+          const cls = `pc-wk${out ? " out" : ""}${i === nowIdx && w.start <= today ? " now" : ""}`;
+          const projText = p ? (out ? "Out" : f1(p.e_on ?? p.e)) : " ";
+          if (!rows) {
+            return (
+              <div key={w.week} className={cls}>
+                <span className="pc-wk-l" title={w.label}>{wkName(w)}</span>
+                <span className="pc-wk-d">{range(w.start, w.end)}</span>
+                {/* the games he can play: 0 while he's out, only those from his return date on in the week he's back */}
+                <b>{p.can ?? p.games}</b><span className="pc-wk-g">{(p.can ?? p.games) === 1 ? "game" : "games"}</span>
+                <span className="pc-wk-p">{projText}</span>
+              </div>
+            );
+          }
+          const fps = rows.filter(g => g.fp != null).map(g => g.fp);
+          const seq = rows.map(g => (g.fp != null ? fpText(g.fp) : "out"));
+          if (left[w.week]) seq.push(`${left[w.week]} left`);
+          return (
+            <div key={w.week} className={cls}>
+              <span className="pc-wk-l" title={w.label}>{wkName(w)}</span>
+              <span className="pc-wk-d">{range(w.start, w.end)}</span>
+              <b>{fps.length ? f1(Math.max(...fps)) : "—"}</b>
+              <span className="pc-wk-g pc-wk-fp">{seq.join("\u200a·\u200a")}</span>
+              <span className="pc-wk-p">{projText}</span>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" className={`pc-sched-btn${edge.r ? "" : " off"}`} aria-label="Later weeks" onClick={() => step(1)}>›</button>
     </div>
   );
 }
@@ -351,7 +476,7 @@ export default function PlayerCardHost({ initialId = null }) {
         {page && <div className="ppg pc-ppg" dangerouslySetInnerHTML={statsHtml} />}
         {page === undefined && <div className="pc-loading" aria-busy="true" />}
         {page && <SeasonMini page={page} />}
-        {page && <ScheduleStrip proj={proj} weeks={settings?.weeks} />}
+        {page && <ScheduleStrip key={id} proj={proj} weeks={settings?.weeks} games={page.glog?.[leagueSeason]} />}
         {injuryKind(inj) && (
           <dl className="pc-inj">
             <dt>Status</dt><dd><b className={`inj-word ${injuryKind(inj)}`}>{injuryWord(inj)}</b>{inj.injury ? ` · ${inj.injury}` : ""}</dd>
