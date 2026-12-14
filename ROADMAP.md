@@ -18,6 +18,10 @@ The plan of attack, decisions made, and decisions still open. Update this file a
    states. Does tab active / inactive matter?
 4. Minor bug fixes / enhancements in the mid-season report.
 
+Critical, shipped alone (6f80e58): traded players (Porter Jr. BKN → NOP and 7 others) kept their old team until the
+4 AM nightly, so their new team's live game was missing from Matchup. Now they move the moment a box score shows the
+new team, and the week keeps both teams' games (DECISIONS "One truth per fact", 2026-12-13).
+
 Over all of these: what data do they need, and do they bring the deadline for a new server much closer?
 
 ## TODO tomorrow: database cleanup (deferred 2026-11-30)
