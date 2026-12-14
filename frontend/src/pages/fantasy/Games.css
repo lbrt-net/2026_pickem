@@ -36,10 +36,13 @@
 .ng-body { display: grid; grid-template-columns: 1fr 1fr; }
 .ng-col { min-width: 0; }
 .ng-col + .ng-col { border-left: 1px solid var(--border-subtle); }
-/* a card too narrow for two full names side by side: the home team's 3 under the away team's */
-@container (max-width: 600px) {
-  .ng-body { grid-template-columns: minmax(0, 1fr); }
-  .ng-col + .ng-col { border-left: 0; border-top: 2px solid var(--border); }
+/* away team left, home team right at every width (commissioner, 2026-12-13); a narrow card (phones) shrinks the
+   picture, drops the owner's abbreviation (icon only) and tightens the row instead of stacking the teams */
+@container (max-width: 460px) {
+  .ng-row { grid-template-columns: 22px minmax(0, 1fr) auto 30px; gap: 4px !important; padding: 0 6px !important; font-size: var(--fs-sm); }
+  .ng-row .ng-pic { width: 22px !important; height: 18px !important; }
+  .ng-row .ng-pic img { width: 22px; height: 18px; }
+  .ng-row .ng-own > span:not(:first-child) { display: none; }
 }
 .ng-mid { display: grid; justify-items: center; gap: 1px; }
 .ng-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto 34px; align-items: end; gap: 6px; height: 28px; padding: 0 8px;
@@ -48,9 +51,9 @@
 .ng-row + .ng-row { border-top: 1px solid var(--border-subtle); }
 .ng-row a, .ng-who a, .gb-who a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); text-decoration: none; }
 .ng-row a:hover, .ng-who a:hover, .gb-who a:hover { text-decoration: underline; }
-.ng-box { color: var(--text); font: var(--type-meta); font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
-  white-space: nowrap; }
-.ng-box:hover { text-decoration-thickness: 2px; }
+.ng-all { display: flex; align-items: center; justify-content: center; height: 28px; padding: 0 8px; border-top: 1px solid var(--border);
+  color: var(--text); font: var(--type-meta); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.ng-all:hover { text-decoration-thickness: 2px; }
 
 .ng-pic { position: relative; display: inline-block; flex-shrink: 0; overflow: hidden; }
 .ng-pic > span { position: absolute; left: 12%; right: 12%; bottom: 0; height: 72%; border-radius: 999px 999px 0 0; opacity: 0.6; }
@@ -97,6 +100,7 @@
 .gb-pick .lc-sw button { display: inline-flex; align-items: center; }
 .gb-tg { display: inline-flex; align-items: center; gap: 8px; }
 .gb-groups th { padding-bottom: 0; text-align: left; }
+.gb-tblock + tbody .gb-h:first-child th { border-top: 12px solid var(--bg); }  /* a gap between the team block and the players */
 .gb-table .gb-g { border-left: 1px solid var(--border-subtle); }
 .gb-out { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 8px; border-top: 1px solid var(--border-subtle); font-size: var(--fs-md); }
 .gb-out b { font: var(--type-meta); text-transform: uppercase; letter-spacing: var(--ls-heading); }

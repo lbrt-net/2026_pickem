@@ -45,7 +45,7 @@ Status: **real** = exists today · **planned** = will exist when that feature is
 | Element | Type | Status | Notes |
 |---|---|---|---|
 | Player name in a game card, in the leaders | Player | pop-up (`EntityLink`) | — |
-| Box score (under each game) | Game page | real link | `/games/:id` |
+| Box score › (bottom of each game) | Game page | real link | `/games/:id` |
 | Owner icon + abbreviation | Fantasy team | not a link | — |
 | Day arrows, Today, Daily / Weekly | — | in-page | not a link |
 

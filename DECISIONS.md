@@ -43,17 +43,18 @@ name or game list too long for its cell shrinks its own type instead of wrapping
 **2026-12-13 · NBA Games, version 1 (commissioner): one day at a time; each game shows its top 3; the leaders are
 Daily or Weekly.** A page under Matchup in the sidebar (League: Home, Standings, Matchup, NBA Games; Recap moved down
 to Other, above Draft; Winnings above Rules). The day's games, paged a day at a time (no week view, no page that grows
-without end): each game's score and clock (live games refresh every 30 seconds, like Matchup), a "Box score" link to
-the game's own page under the status, and each team's own top 3 fantasy scorers, always 3 rows a team so every card is
-the same size (2026-12-13 rework: "top 3 by team"); two cards a row on desktop with the home team's 3 under the away
-team's (full names), side by side only when a card is wide enough. Pictures are the
+without end): each game's score and clock (live games refresh every 30 seconds, like Matchup) and each team's own top
+3 fantasy scorers, away team left, home team right, always 3 rows a team so every card is the same size (2026-12-13
+rework: "top 3 by team"), and "Box score ›" along the bottom of the card; away left, home right at every width, phones
+included (a narrow card shows the owner's icon without the abbreviation). Pictures are the
 players' and NBA teams', not the fantasy teams'; an owner is shown as his fantasy team's icon and abbreviation. An
 owned player's best game of the fantasy week so far is underlined (the game that counts). Beside the games, the
 leaders (top 10): Daily = that day's best single games; Weekly = the fantasy week that day is in, one row per player at
 his best game (MAX). Paging to Dec 14 moves Daily to Dec 14 and Weekly to the next week. Each leader: who he did it
 against, the date, his owner, games played that week (GP), fantasy points; no stat line. Daily has no GP column (always 1). A game's page = its
-fantasy box score, one team at a time (a team toggle, `?team=`, away first): the NBA team in its own table — its FP and
-its fantasy points by its own scoring parts (<125, SCV, …); then the players who dressed — FP (beside the owner, so it
+fantasy box score, one team at a time (a team toggle, `?team=`, away first), one table so the Team row's owner and FP
+line up with the players': the NBA team's block with its own header — its FP and its fantasy points by its own scoring
+parts (<125, SCV, …); then the players' block, the players who dressed — FP (beside the owner, so it
 shows on phones), MIN and fantasy points by category in the player page's game log order (Scoring / Playmaking / Boards
 / Stocks; a category that scored nothing is blank). A coach's-decision DNP stays a row; players not in the game at all
 (inactive, didn't dress, not with the team: INACTIVE_ / DND_ / NWT_) are one short "Inactive" list under the table with

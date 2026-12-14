@@ -28,13 +28,13 @@ const shiftDay = (iso, d) => {
 const dayLong = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 const dayShort = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const md = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-// a game: the score strip (its box score link under the status), then each team's top 3 — side by side in a wide card,
-// the home team's under the away team's in a narrow one (Games.css @container) — always 3 rows a
-// team, so every card is the same size
+// a game: the score strip, then each team's top 3 — away left, home right at every width (a narrow card tightens its rows,
+// Games.css @container) — always 3 rows a team, so every card is the same size; "Box score ›" at the bottom
+// (commissioner, 2026-12-13)
 function GameCard({ g, teamsById }) {
   return (
     <section className={`ng-card${g.status === "live" ? " live" : ""}`}>
-      <ScoreStrip g={g} size={26} box={<Link className="ng-box" to={`${base()}/games/${g.id}`}>Box score ›</Link>} />
+      <ScoreStrip g={g} size={26} />
       <div className="ng-body">
         {g.teams.map(t => (
           <div key={t.team} className="ng-col">
@@ -52,6 +52,7 @@ function GameCard({ g, teamsById }) {
           </div>
         ))}
       </div>
+      <Link className="ng-all" to={`${base()}/games/${g.id}`}>Box score ›</Link>
     </section>
   );
 }

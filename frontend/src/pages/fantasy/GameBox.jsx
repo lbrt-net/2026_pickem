@@ -25,68 +25,63 @@ const c1 = v => (v ? f1(v) : "");  // a category that scored nothing stays blank
 const dayLong = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 const teamName = t => (NBA_TEAMS[t] ? `${NBA_TEAMS[t].city} ${NBA_TEAMS[t].nickname}` : t);
 
-function TeamPart({ side, cats, teamsById }) {
-  return (
-    <section className="gb-team">
-      <div className="gb-scroll">
-        <table className="gb-table">
-          <thead>
-            <tr>
-              <th className="gb-name">{teamName(side.team)}</th>
-              <th className="gb-own" />
-              <th className="gb-fp">FP</th>
-              {cats.map(c => <th key={c.id}>{c.label}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="gb-tm">
-              <td className="gb-name"><span className="gb-who"><NbaTeamSquare tricode={side.team} size={26} /><EntityLink id={side.team} name="Team" /></span></td>
-              <td className="gb-own"><Owner team={teamsById[side.owner]} /></td>
-              <td className={`gb-fp${side.best && side.owner ? " best" : ""}`}>{side.fp != null ? f1(side.fp) : side.pace != null ? <i>{f1(side.pace)}</i> : ""}</td>
-              {cats.map(c => <td key={c.id}>{side.cat ? c1(side.cat[c.id]) : ""}</td>)}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-function Players({ side, cats, teamsById }) {
-  const groups = cats.reduce((a, c) => {
-    const last = a.at(-1);
-    if (last && last.name === c.group) last.n += 1; else a.push({ name: c.group, n: 1 });
-    return a;
+// one table, so the Team row's owner and FP sit under the players' (commissioner, 2026-12-13): the team block (its own
+// header: its scoring parts) over the players block (header: MIN and the categories)
+function BoxTable({ side, cats, teamCats, teamsById }) {
+  const width = Math.max(teamCats.length, cats.length + 1);  // columns after FP
+  const fill = n => (n > 0 ? <td colSpan={n} /> : null);
+  const fillH = n => (n > 0 ? <th colSpan={n} /> : null);
+  const groups = cats.reduce((acc, c) => {
+    const last = acc.at(-1);
+    if (last && last.name === c.group) last.n += 1; else acc.push({ name: c.group, n: 1 });
+    return acc;
   }, []);
   const first = new Set(cats.filter((c, i) => i && c.group !== cats[i - 1].group).map(c => c.id));
   return (
     <section className="gb-team">
       <div className="gb-scroll">
         <table className="gb-table">
-          <thead>
-            <tr className="gb-groups">
+          <tbody className="gb-tblock">
+            <tr className="gb-h">
+              <th className="gb-name">{teamName(side.team)}</th>
+              <th className="gb-own" />
+              <th className="gb-fp">FP</th>
+              {teamCats.map(c => <th key={c.id}>{c.label}</th>)}
+              {fillH(width - teamCats.length)}
+            </tr>
+            <tr className="gb-tm">
+              <td className="gb-name"><span className="gb-who"><NbaTeamSquare tricode={side.team} size={26} /><EntityLink id={side.team} name="Team" /></span></td>
+              <td className="gb-own"><Owner team={teamsById[side.owner]} /></td>
+              <td className={`gb-fp${side.best && side.owner ? " best" : ""}`}>{side.fp != null ? f1(side.fp) : side.pace != null ? <i>{f1(side.pace)}</i> : ""}</td>
+              {teamCats.map(c => <td key={c.id}>{side.cat ? c1(side.cat[c.id]) : ""}</td>)}
+              {fill(width - teamCats.length)}
+            </tr>
+          </tbody>
+          <tbody>
+            <tr className="gb-h gb-groups">
               <th className="gb-name" /><th className="gb-own" /><th className="gb-fp" /><th />
               {groups.map((x, i) => <th key={i} className={i ? "gb-g" : ""} colSpan={x.n}>{x.name || ""}</th>)}
+              {fillH(width - cats.length - 1)}
             </tr>
-            <tr>
+            <tr className="gb-h">
               <th className="gb-name">Players</th>
               <th className="gb-own" />
               <th className="gb-fp">FP</th>
               <th>MIN</th>
               {cats.map(c => <th key={c.id} className={first.has(c.id) ? "gb-g" : ""}>{c.label}</th>)}
+              {fillH(width - cats.length - 1)}
             </tr>
-          </thead>
-          <tbody>
             {side.players.map(p => (
               <tr key={p.id}>
                 <td className="gb-name"><span className="gb-who"><Pic id={p.id} team={side.team} w={36} h={26} /><EntityLink id={p.id} name={p.name} /></span></td>
                 <td className="gb-own"><Owner team={teamsById[p.owner]} /></td>
                 <td className={`gb-fp${p.best && p.owner ? " best" : ""}`}>{p.fp != null ? f1(p.fp) : ""}</td>
                 {p.min == null
-                  ? <td className="gb-dnp" colSpan={cats.length + 1}>{p.dnp || ""}</td>
+                  ? <td className="gb-dnp" colSpan={width}>{p.dnp || ""}</td>
                   : <>
                     <td>{p.min}</td>
                     {cats.map(c => <td key={c.id} className={first.has(c.id) ? "gb-g" : ""}>{c1(p.cat?.[c.id])}</td>)}
+                    {fill(width - cats.length - 1)}
                   </>}
               </tr>
             ))}
@@ -140,8 +135,7 @@ export default function GameBox() {
                 <Seg options={g.teams.map(t => [t.team, <span key={t.team} className="gb-tg"><NbaTeamSquare tricode={t.team} size={20} />{teamName(t.team)}</span>])}
                   value={side.team} onChange={t => setParams(p => { const n = new URLSearchParams(p); n.set("team", t); return n; }, { replace: true })} />
               </div>
-              <TeamPart side={side} cats={g.team_cats} teamsById={teamsById} />
-              <Players side={side} cats={g.cats} teamsById={teamsById} />
+              <BoxTable side={side} cats={g.cats} teamCats={g.team_cats} teamsById={teamsById} />
             </div>
           )}
     </FantasyShell>

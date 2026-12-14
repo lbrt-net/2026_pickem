@@ -13,9 +13,9 @@ League settings (re-cleared), Join (re-cleared), and after the row-font pass: Ma
 - [ ] Player pop-up (one screen, never scrolls): tier frame border; the player header's stats panel (MAX / AVG / FLOOR / CEILING, season cloud) and wheel — this season only, blank until games; week strip at the bottom (2026-12-13: every week, played = MAX + each game, to come = games + projection; scrolls sideways by swipe / drag / wheel / arrow keys / ‹ ›); games by fantasy week in the header (2026-11-30: one column per schedule week, 5 games tall, played / missed / to come). Tabs + tables only for NBA teams now
 
 ## NBA Games — `/fantasy/2026_27/games` (built 2026-12-13)
-- [ ] Day page: game cards (score / clock, each team's top 3 with pictures, two cards a row, owner icon + abbreviation, owned week bests underlined, Box score link); day arrows / Today; live refresh
+- [ ] Day page: game cards (score / clock, each team's top 3 with pictures — away left, home right — and "Box score ›" along the bottom, owner icon + abbreviation, owned week bests underlined); day arrows / Today; live refresh
 - [ ] Leaders: Daily / Weekly (week of the day shown), opponent, date, owner, GP (Weekly only), FP; layout by width: one column = leaders (top 5) over the games, then one games column beside the leaders (top 10), then two
-- [ ] Game page `/games/:id`: team toggle; team table (FP + its scoring parts); players (FP, MIN, fantasy points by category); coach's-decision DNPs as rows; Inactive list underneath; phone sideways scroll
+- [ ] Game page `/games/:id`: team toggle; one table, Team row's owner / FP under the players'; team block (FP + its scoring parts); players (FP, MIN, fantasy points by category); coach's-decision DNPs as rows; Inactive list underneath; phone sideways scroll
 - [ ] Sidebar order: NBA Games under Matchup; Recap above Draft; Winnings above Rules
 
 ## Player page — `/fantasy/2026_27/players/:id` (back 2026-10-14; from a name's new-tab link or the pop-up's "Player page →")
