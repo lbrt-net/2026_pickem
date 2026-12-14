@@ -139,6 +139,10 @@
   .pc-head { flex-wrap: wrap; }
   .pc-gbw { order: 3; margin-left: 0; width: 100%; padding-bottom: 10px; --gbw-sq: 8px; --gbw-gap: 2px; }
   .pc-gbw ~ .pc-acts { position: absolute; top: 10px; right: 12px; padding-bottom: 0; }  /* the close button stays in its corner */
+  /* long names stay beside the photo and wrap there (2026-12-14), clear of the close button */
+  .pc-name { flex: 1 1 0; min-width: 0; }
+  .pc-name b { overflow-wrap: anywhere; }
+  .pc-head:has(.pc-gbw) .pc-name { padding-right: 40px; }
 }
 .pc-gbw-grid > div + div { --gbw-gap: 7px; } /* playoff rounds: room for QF / SF under one column each */
 @media (max-width: 760px) { .pc-gbw-grid > div + div { --gbw-gap: 6px; } }
