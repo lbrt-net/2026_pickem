@@ -1436,7 +1436,8 @@ def admin_refresh_pool(request: Request):
 @router.get("/games")
 def nba_games(request: Request, day: Optional[str] = None, scenario: Optional[str] = None):
     """NBA Games page (games.py): one day's NBA games (day=YYYY-MM-DD, default the league's today), each with its top 3
-    fantasy scorers (live as they stand), and the leaders of that day and of its fantasy week."""
+    fantasy scorers (live as they stand); the leaders of that day and of its fantasy week; counts = games per date
+    (the calendar)."""
     scenario = _scenario(request, scenario)
     try:
         d = date.fromisoformat(day) if day else None

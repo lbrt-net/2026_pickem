@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import FantasyShell from "../../components/fantasy/FantasyShell";
 import { Owner, Pic, ScoreStrip } from "../../components/fantasy/GameBits";
@@ -15,7 +15,9 @@ import "./Games.css";
 // (live games as they stand, refreshed every 30 seconds like Matchup) and a link to the game's own page (GameBox.jsx,
 // the fantasy box score). Beside them the leaders, Daily (that day) or Weekly (the fantasy week that day is in, each
 // player's MAX): who he did it against, the date, his owner, fantasy points; Weekly also games played that week (GP).
-// Paging the day moves both.
+// Paging the day moves both. 2026-12-14 (commissioner): the week and the day are each their own row with their own
+// arrows (week ‹ › = 7 days back / forward; day ‹ › = 1 day, which may stay in the same week), and a calendar to pick
+// any date, each date showing its number of games (none = faded); the day picked sets the week.
 // Pictures are the players' and NBA teams'; an owner is his fantasy team's abbreviation and icon. GET /games (games.py).
 
 const f1 = v => minus((Math.round(v * 10) / 10).toFixed(1));
@@ -57,6 +59,64 @@ function GameCard({ g, teamsById }) {
   );
 }
 
+// the calendar: one month, Monday first (fantasy weeks run Mon–Sun); each date its number of NBA games; dates with
+// none, or outside the league's season, faded and not clickable; the day shown marked
+function Calendar({ day, counts, first, last, onPick }) {
+  const [open, setOpen] = useState(false);
+  const [month, setMonth] = useState(day.slice(0, 7));
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = e => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    const esc = e => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const [y, m] = month.split("-").map(Number);
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const iso = d => `${month}-${String(d).padStart(2, "0")}`;
+  const step = k => { const t = new Date(Date.UTC(y, m - 1 + k, 1)); setMonth(t.toISOString().slice(0, 7)); };
+  const title = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+  return (
+    <span className="ng-cal" ref={box}>
+      <button type="button" className="ng-arrow ng-calbtn" aria-label="Pick a date" aria-expanded={open}
+        onClick={() => { setMonth(day.slice(0, 7)); setOpen(o => !o); }}>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="11.5" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M1.5 6.5h13M5 1.5v3M11 1.5v3" stroke="currentColor" strokeWidth="1.5" /></svg>
+      </button>
+      {open && (
+        <div className="ng-cal-pop" role="dialog" aria-label="Pick a date">
+          <div className="ng-cal-h">
+            <button type="button" className="ng-arrow" aria-label="Month before" disabled={!!first && `${month}-01` <= first} onClick={() => step(-1)}>‹</button>
+            <b>{title}</b>
+            <button type="button" className="ng-arrow" aria-label="Month after" disabled={!!last && iso(n) >= last} onClick={() => step(1)}>›</button>
+          </div>
+          <div className="ng-cal-r ng-cal-wds">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => <span key={d} className="ng-cal-wd">{d}</span>)}</div>
+          {Array.from({ length: Math.ceil((lead + n) / 7) }, (_, r) => {
+            const days = Array.from({ length: 7 }, (_, k) => r * 7 + k - lead + 1).map(x => (x >= 1 && x <= n ? x : null));
+            return (
+              <div key={r} className="ng-cal-r">
+                {days.map((x, k) => {
+                  if (!x) return <span key={`b${k}`} />;
+                  const d = iso(x), c = counts?.[d] || 0;
+                  const out = (first && d < first) || (last && d > last);
+                  return (
+                    <button key={d} type="button" className={`ng-cal-d${c && !out ? "" : " none"}${d === day ? " on" : ""}`} disabled={!c || out}
+                      aria-label={`${dayLong(d)}: ${c} ${c === 1 ? "game" : "games"}`} onClick={() => { setOpen(false); onPick(d); }}>
+                      <span>{x}</span>{c > 0 && !out && <b>{c}</b>}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </span>
+  );
+}
+
 const ONE_STACK_TOP = 5;  // leaders shown when everything is one column (the rest: .ng-more, hidden by Games.css)
 
 function Leaders({ rows, teamsById, mode, onMode, span }) {
@@ -90,13 +150,16 @@ export default function Games() {
   const [scenario] = useFantasyScenario();
   const [params, setParams] = useSearchParams();
   const dayParam = params.get("day");
-  const mode = params.get("top") === "week" ? "week" : "day";
+  const mode = params.get("top") === "week" ? "week" : "day";  // the leaders: Daily / Weekly
   const url = `${API}${API_BASE}/games?${new URLSearchParams({ scenario, ...(dayParam ? { day: dayParam } : {}) })}`;
   const data = useCached(url);
   const teams = useFantasyApi("teams");
   const teamsById = useMemo(() => Object.fromEntries((teams || []).map(t => [t.id, t])), [teams]);
   const settings = useFantasyApi("league/settings");
   const weeks = settings?.weeks || data?.weeks || [];
+  // the calendar's counts are the same in every answer: keep the last ones while the next day loads
+  const [counts, setCounts] = useState(null);
+  if (data?.counts && data.counts !== counts) setCounts(data.counts);
   const first = weeks[0]?.start, last = weeks[weeks.length - 1]?.end;
 
   const today = data?.today || centralToday();
@@ -115,17 +178,29 @@ export default function Games() {
 
   const go = (d, m = mode) => setParams({ ...(d ? { day: d } : {}), ...(m === "week" ? { top: "week" } : {}) }, { replace: false });
   const games = data?.games || [];
-  const wk = data?.week;
-  const span = mode === "week" ? (wk ? `${wk.label} · ${md(wk.start)} – ${md(wk.end)}` : "") : dayShort(day);
+  // the week row: the fantasy week the day is in (the league's weeks, so it doesn't wait for the games)
+  const wk = weeks.find(w => w.start <= day && day <= w.end) || data?.week || null;
+  const weekText = w => (w ? `${w.label || `Week ${w.week}`} · ${md(w.start)} – ${md(w.end)}` : "");
+  const span = mode === "week" ? weekText(wk) : dayShort(day);
+  const inSeason = d => (!first || d >= first) && (!last || d <= last);
+  const step = n => (inSeason(shiftDay(day, n)) ? shiftDay(day, n) : null);
 
   return (
     <FantasyShell title="NBA Games" wide>
       <div className="ng-bar">
-        <span className="ng-step">
-          <button type="button" className="ng-arrow" aria-label="Day before" disabled={!!first && day <= first} onClick={() => go(shiftDay(day, -1))}>‹</button>
-          <span className="ng-when">{dayLong(day)}</span>
-          <button type="button" className="ng-arrow" aria-label="Day after" disabled={!!last && day >= last} onClick={() => go(shiftDay(day, 1))}>›</button>
-        </span>
+        <div className="ng-rows">
+          <span className="ng-step">
+            <button type="button" className="ng-arrow" aria-label="Week before" disabled={!step(-7)} onClick={() => go(step(-7))}>‹</button>
+            <span className="ng-when">{weekText(wk)}</span>
+            <button type="button" className="ng-arrow" aria-label="Week after" disabled={!step(7)} onClick={() => go(step(7))}>›</button>
+          </span>
+          <span className="ng-step">
+            <button type="button" className="ng-arrow" aria-label="Day before" disabled={!step(-1)} onClick={() => go(step(-1))}>‹</button>
+            <span className="ng-when">{dayLong(day)}</span>
+            <button type="button" className="ng-arrow" aria-label="Day after" disabled={!step(1)} onClick={() => go(step(1))}>›</button>
+          </span>
+        </div>
+        <Calendar day={day} counts={counts} first={first} last={last} onPick={d => go(d)} />
         <button type="button" className="ng-today" disabled={day === today} onClick={() => go(today)}>Today</button>
       </div>
       {/* room goes to the leaders first (commissioner, 2026-12-13): one column = leaders (top 5) over the games; then

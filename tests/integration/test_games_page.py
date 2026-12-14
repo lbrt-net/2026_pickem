@@ -44,6 +44,14 @@ def test_paging_the_day_moves_the_week(league):
     assert nxt["week"]["week"] == 2 and nxt["week_top"] == []  # nothing played in week 2 yet
 
 
+def test_calendar_counts_games_per_date(league):
+    """2026-12-14: the calendar shows each date's number of NBA games (none = no entry)."""
+    league.clock(date(2025, 10, 26))
+    v = games.view(league.cur, S, day=date(2025, 10, 21))
+    assert v["counts"]["2025-10-21"] == 1 and v["counts"]["2025-10-22"] == 1 and v["counts"]["2025-10-23"] == 1
+    assert "2025-10-24" not in v["counts"]
+
+
 def test_game_page_is_the_fantasy_box_score(league):
     league.clock(date(2025, 10, 26))
     cur = league.cur

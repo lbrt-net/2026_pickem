@@ -128,7 +128,7 @@ export default function GameBox() {
       {g === undefined ? <div className="ng-wait" />
         : g === null ? <p className="ng-none">Couldn’t load this game.</p>
           : (
-            <div className="gb">
+            <div className="gb-page">
               <Link className="gb-back" to={`${base()}/games?day=${g.date}`}>‹ {dayLong(g.date)}</Link>
               <div className={`ng-card gb-strip${g.status === "live" ? " live" : ""}`}><ScoreStrip g={g} size={40} /></div>
               <div className="gb-pick">

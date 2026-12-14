@@ -1,6 +1,7 @@
 """NBA Games page (2026-12-13, commissioner: "a centralized hub to look at game level performances").
 
-Version 1 (commissioner, 2026-12-13): one day at a time. Each real NBA game of the day with each team's top 3 fantasy scorers
+Version 1 (commissioner, 2026-12-13): one day at a time; 2026-12-14: a calendar of game counts per date (counts). Each
+real NBA game of the day with each team's top 3 fantasy scorers
 (live games as they stand, updated by the 30-second live pull) and a link to that game's own page, the fantasy box
 score (`game`). Beside them the leader list, daily (the day's best single games) or weekly (the fantasy week that day
 is in, each player's best game: MAX); paging the day moves both. Each leader: who he did it against, the date, his
@@ -121,8 +122,17 @@ def _leader(p: dict, g: dict, L: dict, gp: dict) -> dict:
             "live": g["status"] == "live", "owner": L["owner"].get(p["id"]), "gp": gp.get(p["id"], 0)}
 
 
+def _counts(cur, season: str) -> dict:
+    """Every date of the season -> how many NBA games are on it (the page's calendar; postponed / cancelled not counted)."""
+    cur.execute("""SELECT game_date, COUNT(*) AS n FROM nba_games
+                   WHERE season = %s AND game_type = 'regular' AND missing_since IS NULL AND status NOT IN ('postponed', 'cancelled')
+                   GROUP BY game_date""", (season,))
+    return {r["game_date"].isoformat(): r["n"] for r in cur.fetchall()}
+
+
 def view(cur, scenario: str, day: date | None = None) -> dict:
-    """One day's games (default the league's today), each team's top 3 in each; the day's and its fantasy week's leaders."""
+    """One day's games (default the league's today), each team's top 3 in each; the day's and its fantasy week's
+    leaders; game counts per date for the calendar."""
     L = _league(cur, scenario)
     d = day or L["today"]
     wk = week_for(L["weeks"], d)
@@ -155,7 +165,7 @@ def view(cur, scenario: str, day: date | None = None) -> dict:
     week_rows.sort(key=lambda x: (-x["fp"], x["name"] or ""))
 
     return {"date": d.isoformat(), "today": L["today"].isoformat(), "week": _week_json(wk) if wk else None,
-            "weeks": [_week_json(w) for w in L["weeks"]], "games": out_games,
+            "weeks": [_week_json(w) for w in L["weeks"]], "games": out_games, "counts": _counts(cur, L["season"]),
             "day_top": day_rows[:TOP_N], "week_top": week_rows[:TOP_N]}
 
 
