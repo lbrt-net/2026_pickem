@@ -212,7 +212,14 @@ def listing(cur, scenario) -> dict:
     rows = cur.fetchall()
     ids = list({i for r in rows for k in ("give", "get", "from_drops", "to_drops") for i in (r[k] or [])})
     info = _entities(cur, ids)
-    ent = lambda xs: [info.get(i, {"id": i, "name": i, "kind": "player"}) for i in (xs or [])]  # noqa: E731
-    return {"trades": [{"id": r["id"], "status": r["status"], "from": teams.get(r["from_team"]), "to": teams.get(r["to_team"]),
-                        "give": ent(r["give"]), "get": ent(r["get"]), "from_drops": ent(r["from_drops"]), "to_drops": ent(r["to_drops"]),
-                        "created_at": r["created_at"].isoformat(), "updated_at": r["updated_at"].isoformat()} for r in rows]}
+    # each player's season MAX / AVG / GP as of the trade's latest move (commissioner 2026-12-14), the Players page's numbers then
+    from .board import as_of_moments
+    stats = as_of_moments(cur, scenario, [(r["updated_at"], {i for k in ("give", "get", "from_drops", "to_drops") for i in (r[k] or [])})
+                                          for r in rows])
+    out = []
+    for r, st in zip(rows, stats):
+        ent = lambda xs: [{**info.get(i, {"id": i, "name": i, "kind": "player"}), "stats": st.get(i)} for i in (xs or [])]  # noqa: E731
+        out.append({"id": r["id"], "status": r["status"], "from": teams.get(r["from_team"]), "to": teams.get(r["to_team"]),
+                    "give": ent(r["give"]), "get": ent(r["get"]), "from_drops": ent(r["from_drops"]), "to_drops": ent(r["to_drops"]),
+                    "created_at": r["created_at"].isoformat(), "updated_at": r["updated_at"].isoformat()})
+    return {"trades": out}

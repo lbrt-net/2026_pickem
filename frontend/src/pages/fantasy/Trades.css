@@ -1,81 +1,188 @@
-/* Trades (2026-10-17): two rosters face to face, the deal strip under them, offers as cards — theme tokens only */
-.tr { display: flex; flex-direction: column; gap: 22px; max-width: 1080px; }
+/* Trades (2026-10-17; visual update 2026-12-14): the builder = two rosters face to face under team-color headers
+   (theirs is the switcher), MAX / AVG beside every player; every trade is the same graphic (the "arena" look below);
+   offers that died fold away */
+.tr { display: flex; flex-direction: column; gap: 26px; max-width: 1080px; }
 .tr-sec { display: flex; flex-direction: column; gap: 10px; }
-.tr-h { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--type-heading); letter-spacing: var(--ls-heading); text-transform: uppercase; }
-.tr-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--accent-ink); font: 700 12px/22px var(--font-body); text-align: center; letter-spacing: 0; }
-.tr-empty, .tr-none { margin: 0; font-size: 14px; }
-.tr-none { padding: 10px 12px; }
+.tr-h { margin: 0; font: var(--type-heading); letter-spacing: var(--ls-heading); text-transform: uppercase; }
+.tr-empty { margin: 0; font-size: 14px; }
 .tr-msg { padding: 10px 14px; border-radius: 10px; background: var(--surface-2); font-size: 14px; box-shadow: inset 3px 0 0 var(--accent); }
 .tr-msg.error { box-shadow: inset 3px 0 0 var(--accent-red); }
 
-/* partner chips */
-.tr-partners { display: flex; flex-wrap: wrap; gap: 6px; }
-.tr-chip { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px 0 8px; border: 1px solid var(--border); border-radius: 8px;
-  background: var(--surface); color: var(--text); font: 600 13px var(--font-body); cursor: pointer; }
-.tr-chip.on { background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 35%, var(--surface)), var(--surface)); border-color: var(--tc); }
-.tr-chip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-
-/* team plate */
-.tr-plate { display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 40%, var(--surface-2)), var(--surface-2) 80%); box-shadow: inset 4px 0 0 var(--tc); }
-.tr-plate > div { display: flex; flex-direction: column; min-width: 0; }
-.tr-plate b { font: 700 16px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tr-plate-l { font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
+/* team header block in the team color (the Roster header's look); theirs opens the team list */
+.tr-plate-wrap { position: relative; }
+.tr-plate { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 10px 14px; border: 0; border-radius: 0;
+  background: var(--team); color: var(--on); text-align: left; font: inherit; }
+button.tr-plate { cursor: pointer; }
+.tr-plate-n { min-width: 0; font: 700 17px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.tr-plate-n span { font-size: 13px; }
+.tr-plate-empty { --team: var(--surface-2); --on: var(--text); font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
+.tr-menu { position: absolute; top: calc(100% + 4px); left: 8px; z-index: 30; width: 280px; padding: 6px; border-radius: 10px; background: var(--surface-2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .5); display: flex; flex-direction: column; }
+.tr-menu button, .tr-teamlist button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 0; background: transparent;
+  color: var(--text); font: 500 14px var(--font-body); text-align: left; cursor: pointer; }
+.tr-menu button { border-radius: 7px; }
+.tr-menu button:hover, .tr-menu button.on, .tr-teamlist button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.tr-teamlist { display: flex; flex-direction: column; }
+.tr-teamlist button + button { border-top: 1px solid var(--border-subtle); }
 
 /* the two rosters */
-.tr-face { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.tr-face { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .tr-side { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .tr-roster { display: flex; flex-direction: column; }
-.tr-row { display: grid; grid-template-columns: 48px auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px 0 0;
+.tr-row { display: grid; grid-template-columns: 52px 40px minmax(0, 1fr) 50px 50px; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 0;
   border: 0; border-top: 1px solid var(--border-subtle); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.tr-row:hover:not(:disabled) { background: var(--surface-2); }
-.tr-row.on { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
-.tr-row:disabled { opacity: 0.45; cursor: default; }
+.tr-hrow { min-height: 26px; border-top: 0; background: var(--surface-2); cursor: default; }
+.tr-hrow .n { font: var(--type-label); letter-spacing: var(--ls-label); }
+.tr-row .n { text-align: right; font: 400 14px var(--font-body); font-variant-numeric: tabular-nums; }
+.tr-row:hover:not(:disabled):not(.tr-hrow) { background: var(--surface-2); }
+.tr-row.on { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
+.tr-row:disabled { opacity: .45; cursor: default; }
 .tr-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tr-slot { text-align: center; font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
 .tr-who { display: flex; flex-direction: column; min-width: 0; }
 .tr-who b { font: 600 14px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-who span { font: var(--type-meta); }
-.tr-mark { font: 700 12px var(--font-body); color: var(--accent); }
-.tr-link { align-self: flex-start; margin: 8px 12px 12px; padding: 0; border: 0; background: none; color: var(--text); font: 600 13px var(--font-body);
+.tr-link { align-self: flex-start; margin: 10px 12px 12px; padding: 0; border: 0; background: none; color: var(--text); font: 600 13px var(--font-body);
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .tr-link.on { color: var(--accent); }
 
-/* the deal strip */
-.tr-deal { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px 16px; padding: 14px 16px;
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
-.tr-deal-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: 600 15px var(--font-body); }
+/* the deal being built */
+.tr-deal { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
+.tr-deal-cols { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; align-items: start; }
+.tr-deal-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tr-deal-l { font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
-.tr-swap { font: 700 22px var(--font-body); color: var(--accent); }
-.tr-deal-go { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
-.tr-legal { display: flex; flex-direction: column; margin-right: auto; font-size: 13px; font-weight: 600; }
+.tr-nobody { font: 400 14px var(--font-body); }
+.tr-swap { align-self: center; font: 700 20px var(--font-body); color: var(--accent); }
+.tr-legal { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 600 13px var(--font-body); }
 .tr-legal .bad { color: var(--accent-red); }
+.tr-deal-go { display: flex; flex-wrap: wrap; gap: 10px; }
 
-/* buttons */
-.tr-btn { height: 38px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: 600 14px var(--font-body); cursor: pointer; }
+/* buttons: main action solid orange, the rest outlined (bottom left of what they affect) */
+.tr-btn { height: 36px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-3); color: var(--text); font: 600 14px var(--font-body); cursor: pointer; }
 .tr-btn.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
-.tr-btn:disabled { opacity: 0.45; cursor: default; }
+.tr-btn:disabled { opacity: .45; cursor: default; }
 .tr-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
-/* offer cards */
-.tr-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-.tr-card-sides { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; }
-.tr-card-sides > div { display: flex; flex-direction: column; min-width: 0; }
-.tr-card-sides > .tr-swap { align-self: center; padding: 0 8px; }
-.tr-names { list-style: none; margin: 0; padding: 6px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
-.tr-names li { display: flex; align-items: center; gap: 8px; min-height: 34px; font: 600 14px var(--font-body); }
-.tr-names a { color: var(--text); text-decoration: none; }
-.tr-dropnote { margin: 0 12px 10px; font-size: 13px; }
-.tr-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border-top: 1px solid var(--border-subtle); background: var(--surface-2); }
-.tr-status { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--font-body); }
-.tr-card.st-accepted .tr-status::before, .tr-card.st-proposed .tr-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.tr-when { font-size: 13px; }
-.tr-acts { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+/* a player in a trade: headshot, first / last name, position · team */
+.tv-p { display: flex; align-items: flex-end; gap: 10px; min-width: 0; }
+.tv-pn { display: flex; flex-direction: column; min-width: 0; padding-bottom: 6px; line-height: 1.15; }
+.tv-nm { display: flex; flex-direction: column; align-items: inherit; min-width: 0; }
+.tv-pn small { font: 500 13px var(--font-body); }
+.tv-pn b { font: 700 18px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-pn b a { color: inherit; text-decoration: none; }
+.tv-pm { font: var(--type-meta); }
+.tv-drops { display: inline-flex; align-items: center; gap: 6px; font: 400 13px var(--font-body); }
+
+/* season numbers as of the trade's latest move (2026-12-14): label over number */
+.tv-st { display: flex; gap: 12px; margin-top: 4px; font: 700 15px var(--font-body); font-variant-numeric: tabular-nums; }
+.tv-st > span { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.tv-st i { font: var(--type-label); font-style: normal; letter-spacing: var(--ls-label); }
+
+/* the deal strip's players, and the "pick who you'd drop" list under an offer for you */
+.tr-dgets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.tr-dgets li { display: flex; align-items: center; gap: 8px; min-height: 30px; font: 600 15px var(--font-body); }
+.tr-ddrop { font: 400 13px var(--font-body); }
 .tr-answerdrops { width: 100%; font-size: 13px; }
 .tr-answerdrops summary { cursor: pointer; padding: 4px 0; font-weight: 600; }
 .tr-answerdrops .tr-roster { margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 
+/* offers that died: one closed line */
+.tr-dead summary { cursor: pointer; padding: 6px 0; font: 600 14px var(--font-body); }
+.tr-dead[open] summary { margin-bottom: 8px; }
+
 @media (max-width: 760px) {
-  .tr-face, .tr-card-sides, .tr-deal { grid-template-columns: minmax(0, 1fr); }
-  .tr-card-sides > .tr-swap, .tr-deal > .tr-swap { justify-self: center; transform: rotate(90deg); }
+  .tr-face { grid-template-columns: minmax(0, 1fr); }
+  .tr-row { grid-template-columns: 44px 36px minmax(0, 1fr) 44px 44px; gap: 6px; }
+  .tr-deal-cols { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tr-deal-cols > .tr-swap { justify-self: start; transform: rotate(90deg); }
+  .tr-deal-go .tr-btn.primary { flex: 1; }
+  .tr-dgets li { font-size: 14px; }
+}
+
+/* the Transactions page's − drops mark (red outline) */
+.tr .tx-sign { width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  font: normal 800 13px var(--font-body); }
+.tr .tx-sign.drop { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-red) 70%, transparent); }
+
+/* ---- the trade graphic (2026-12-14, the "arena" look) ---- */
+.tt-list { display: flex; flex-direction: column; gap: 14px; }
+.tt { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --st: var(--accent); --st-ink: var(--accent-ink); display: flex; flex-direction: column; gap: 8px; }
+.tt-tile { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); min-height: 230px; border-radius: 14px; overflow: hidden;
+  background: var(--scoreboard); box-shadow: 0 0 0 1px var(--border), inset 0 1px 0 rgba(255, 255, 255, .25), 0 18px 40px rgba(0, 0, 0, .5); }
+/* each side: its color strongest at the outer edge, a soft light from above, faint light streaks, a glossy top, grain;
+   the dark band the players stand on */
+.tt-half { --dir: 1; --off: 12px; position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  margin-right: -40px; padding: 14px 54px 0 18px; clip-path: polygon(0 0, 100% 0, calc(100% - 40px) 100%, 0 100%);
+  background: var(--grain),
+    radial-gradient(38% 62% at 50% 8%, rgba(255, 255, 255, .26), transparent 72%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .045) 0 2px, transparent 2px 16px),
+    linear-gradient(180deg, rgba(255, 255, 255, .1), transparent 35%),
+    linear-gradient(90deg, var(--team) 0%, color-mix(in srgb, var(--team) 72%, var(--scoreboard)) 45%, color-mix(in srgb, var(--team) 38%, var(--scoreboard)) 100%); }
+.tt-half.r { --dir: -1; margin: 0 0 0 -40px; padding: 14px 18px 0 54px; align-items: flex-end; clip-path: polygon(40px 0, 100% 0, 100% 100%, 0 100%);
+  background: var(--grain),
+    radial-gradient(38% 62% at 50% 8%, rgba(255, 255, 255, .26), transparent 72%),
+    repeating-linear-gradient(65deg, rgba(255, 255, 255, .045) 0 2px, transparent 2px 16px),
+    linear-gradient(180deg, rgba(255, 255, 255, .1), transparent 35%),
+    linear-gradient(270deg, var(--team) 0%, color-mix(in srgb, var(--team) 72%, var(--scoreboard)) 45%, color-mix(in srgb, var(--team) 38%, var(--scoreboard)) 100%); }
+.tt-half::after { content: ""; position: absolute; inset: auto 0 0 0; height: 92px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--scoreboard) 78%, transparent) 38%); }
+.tt-team { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; max-width: 100%; color: var(--on); }
+.tt-team b { font: 700 17px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.tt-half.r .tt-team { flex-direction: row-reverse; }
+/* the players this side gets: side by side, standing on the band, centered in the side */
+.tt-ps { position: relative; z-index: 2; flex: 1; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 6px 22px; width: 100%; padding-bottom: 14px; }
+.tt .tv-p { flex-direction: column; align-items: center; gap: 0; text-align: center; }
+.tt .tv-p > span:first-child { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
+/* the motion shadow: the same on every player — two silhouettes in his NBA team's color, trailing back toward the split
+   he came across */
+.tt .tv-p img { filter: drop-shadow(calc(var(--dir) * var(--off)) 0 0 color-mix(in srgb, var(--nba) 80%, transparent))
+  drop-shadow(calc(var(--dir) * var(--off)) 0 0 color-mix(in srgb, var(--nba) 40%, transparent)) drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
+/* his name plate: a dark broadcast plate with the team's stripe on top, slanted like the split */
+.tt .tv-pn { align-items: center; margin-top: -4px; min-width: 170px; padding: 0 12px 8px; color: var(--text);
+  background: var(--grain), linear-gradient(180deg, color-mix(in srgb, var(--team) 22%, var(--scoreboard)), var(--scoreboard));
+  box-shadow: inset 0 3px 0 var(--team), 0 8px 18px rgba(0, 0, 0, .55); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.tt .tv-nm { padding-top: 8px; }
+.tt .tv-pn b { font: 800 22px/1.05 var(--font-body); letter-spacing: -.01em; }
+.tt .tv-pm { margin-top: 1px; }
+.tt .tv-drops { position: relative; z-index: 2; padding-bottom: 10px; color: var(--text); }
+.tt-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* the slash between the sides, in the status's color: the date on top, the status mark, its label */
+.tt.st-done, .tt.st-open { --st: var(--accent); --st-ink: var(--accent-ink); }
+.tt.st-wait, .tt.st-off { --st: var(--text); --st-ink: var(--bg); }
+.tt.st-no, .tt.st-veto { --st: var(--accent-red); --st-ink: var(--text); }
+.tt.st-counter { --st: var(--accent-blue); --st-ink: var(--bg); }
+.tt-mid { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; pointer-events: none; }
+.tt-mid::before { content: ""; position: absolute; top: -10px; bottom: -10px; left: 50%; width: 4px; background: var(--st); transform: translateX(-50%) skewX(-10deg); }
+/* dashed slash = still open or never happened (Offered, Accepted, Cancelled) */
+.tt.st-open .tt-mid::before, .tt.st-off .tt-mid::before, .tt.st-wait .tt-mid::before { background: repeating-linear-gradient(180deg, var(--st) 0 10px, transparent 10px 18px); }
+.tt-date { position: relative; padding: 2px 6px; background: var(--scoreboard); font: 700 12px var(--font-body); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.tt-badge { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--scoreboard); color: var(--st);
+  box-shadow: 0 0 0 3px var(--st), 0 0 20px color-mix(in srgb, var(--st) 50%, transparent); }
+.tt-label { position: relative; display: flex; flex-direction: column; align-items: center; padding: 3px 10px; white-space: nowrap;
+  font: 800 11px/1.25 var(--font-body); letter-spacing: .08em; text-transform: uppercase; text-align: center;
+  background: var(--scoreboard); color: var(--st); box-shadow: inset 0 0 0 1.5px var(--st); }
+.tt-label > span + span { font-size: 9px; letter-spacing: .06em; }
+/* filled = what happened (Done, Accepted, Countered, Commissioner declined); outlined = Offered, Declined, Cancelled */
+.tt.st-done .tt-badge, .tt.st-wait .tt-badge, .tt.st-counter .tt-badge, .tt.st-veto .tt-badge { background: var(--st); color: var(--st-ink); }
+.tt.st-done .tt-label, .tt.st-wait .tt-label, .tt.st-counter .tt-label, .tt.st-veto .tt-label { background: var(--st); color: var(--st-ink); box-shadow: none; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); padding: 3px 12px; }
+.tt.st-veto .tt-label > span + span { font-size: 11px; letter-spacing: .08em; }
+
+@media (max-width: 760px) {
+  .tt-tile { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); min-height: 0; }
+  .tt-half { --off: 7px; margin-right: -24px; padding: 10px 34px 0 10px; clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%); }
+  .tt-half.r { margin-left: -24px; padding: 10px 10px 0 34px; clip-path: polygon(24px 0, 100% 0, 100% 100%, 0 100%); }
+  .tt-half .tt-team { padding-right: 8px; }
+  .tt-half.r .tt-team { padding: 0 0 0 10px; }
+  .tt-team b { font-size: 14px; }
+  .tt-ps { flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 10px; padding: 8px 0 10px; }
+  .tt .tv-pn { min-width: 0; width: 100%; padding: 0 6px 6px; }
+  .tt .tv-pn b { font-size: 17px; }
+  .tt .tv-st { gap: 8px; font-size: 13px; }
+  .tt-badge { width: 36px; height: 36px; }
+  .tt-badge svg { width: 17px; height: 17px; }
+  .tt-date { font-size: 10px; padding: 2px 3px; }
+  .tt-label, .tt.st-done .tt-label, .tt.st-wait .tt-label, .tt.st-counter .tt-label, .tt.st-veto .tt-label { padding: 2px 5px; font-size: 8.5px; letter-spacing: .03em; }
+  .tt-label > span + span, .tt.st-veto .tt-label > span + span { font-size: 7.5px; letter-spacing: .02em; }
 }

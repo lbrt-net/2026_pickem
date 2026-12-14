@@ -117,44 +117,34 @@ def _board(cur, scenario: str, view: str) -> dict:
     return {"view": view, "season": season, "players": rows}
 
 
-def actual(cur, scenario: str, window: str, with_weeks: bool = False) -> dict:
-    """This league season's real numbers so far (GET /players/actual), for one window: season, or w2 / w4 / w6 (the
-    last 2 / 4 / 6 fantasy weeks that have begun; commissioner 2026-12-14: weeks, not 14 / 28 days, and no per-week
-    columns). Per entity: MAX = average weekly score over the weeks he played in the window, AVG = FP per game, GP,
-    TOTAL = weekly scores added up, weeks = {week no: score} (with_weeks only). Rank by MAX. NBA teams included, scored
-    by the league's TEAM rules."""
-    from .engine import as_of, league, weeks_for_league
+def _rows(cur, season, weeks, rules, start, end, with_weeks=False, ids=None, before=None) -> dict:
+    """MAX / AVG / GP / TOTAL / MAX low–high per entity from start through end (game dates), the Players page's
+    numbers. ids: only these players / NBA teams. before: only games over by then (tip-off + 150 min), for numbers as
+    of a moment — a trade (2026-12-14)."""
     from .logic import player_points, team_game_points
-    from .scoring import league_rules, team_extras, week_score
+    from .scoring import team_extras, week_score
     from .weeks import week_for
 
-    lg = league(cur, scenario)
-    season, today = lg["season"], as_of(lg)
-    weeks = weeks_for_league(cur, lg)
-    begun = [w for w in weeks if w["start"] <= today]
-    if window == "season":
-        start = begun[0]["start"] if begun else today
-    elif window in ("w2", "w4", "w6"):
-        start = begun[-int(window[1:]):][0]["start"] if begun else today
-    else:
-        raise ValueError("window must be season, w2, w4 or w6")
-    rules = league_rules(cur, scenario)
+    only_p = " AND pg.player_id = ANY(%s)" if ids is not None else ""
+    only_t = " AND (home_team = ANY(%s) OR away_team = ANY(%s))" if ids is not None else ""
+    done = " AND COALESCE(g.tipoff_utc, g.game_date::timestamptz) + interval '150 minutes' <= %s" if before else ""
+    ids = list(ids) if ids is not None else None
     per = {}  # entity id -> {week no: [points]}
     cur.execute("""
         SELECT pg.player_id, g.game_date, pg.pts, pg.fgm, pg.fga, pg.fg3m, pg.ftm, pg.fta, pg.oreb, pg.dreb,
                pg.ast, pg.stl, pg.blk, pg.tov, pg.blkd, pg.clutch_pts
         FROM nba_player_games pg JOIN nba_games g ON g.game_id = pg.game_id
-        WHERE pg.season = %s AND g.game_type = 'regular' AND pg.minutes > 0 AND g.game_date BETWEEN %s AND %s
-    """, (season, start, today))
+        WHERE pg.season = %s AND g.game_type = 'regular' AND pg.minutes > 0 AND g.game_date BETWEEN %s AND %s""" + only_p + done,
+        (season, start, end, *([ids] if ids is not None else []), *([before] if before else [])))
     for r in cur.fetchall():
         w = week_for(weeks, r["game_date"])
         if w:
             per.setdefault(r["player_id"], {}).setdefault(w["week"], []).append(player_points(r, rules))
     cur.execute("""
-        SELECT game_id, game_date, home_team, away_team, home_score, away_score FROM nba_games
+        SELECT game_id, game_date, home_team, away_team, home_score, away_score FROM nba_games g
         WHERE season = %s AND game_type = 'regular' AND status = 'final' AND missing_since IS NULL
-          AND game_date BETWEEN %s AND %s
-    """, (season, start, today))
+          AND game_date BETWEEN %s AND %s""" + only_t + done,
+        (season, start, end, *([ids, ids] if ids is not None else []), *([before] if before else [])))
     tg = cur.fetchall()
     tx = team_extras(cur, [g["game_id"] for g in tg])
     teams = set()
@@ -167,6 +157,8 @@ def actual(cur, scenario: str, window: str, with_weeks: bool = False) -> dict:
             per.setdefault(t, {}).setdefault(w["week"], []).append(team_game_points(mine > theirs, mine, theirs, rules, tx.get((g["game_id"], t))))
     rows = {}
     for eid, wk in per.items():
+        if ids is not None and eid not in ids:
+            continue
         side = rules["team" if eid in teams else "player"]
         scores = {n: week_score(side, v) or 0.0 for n, v in wk.items()}
         games = [p for v in wk.values() for p in v]
@@ -176,7 +168,55 @@ def actual(cur, scenario: str, window: str, with_weeks: bool = False) -> dict:
                      "max_low": _r(_pct(list(scores.values()), 0.25)), "max_high": _r(_pct(list(scores.values()), 0.9))}
         if with_weeks:
             rows[eid]["weeks"] = {str(n): _r(s) for n, s in scores.items()}
+    return rows
+
+
+def actual(cur, scenario: str, window: str, with_weeks: bool = False) -> dict:
+    """This league season's real numbers so far (GET /players/actual), for one window: season, or w2 / w4 / w6 (the
+    last 2 / 4 / 6 fantasy weeks that have begun; commissioner 2026-12-14: weeks, not 14 / 28 days, and no per-week
+    columns). Per entity: MAX = average weekly score over the weeks he played in the window, AVG = FP per game, GP,
+    TOTAL = weekly scores added up, weeks = {week no: score} (with_weeks only). Rank by MAX. NBA teams included, scored
+    by the league's TEAM rules."""
+    from .engine import as_of, league, weeks_for_league
+    from .scoring import league_rules
+
+    lg = league(cur, scenario)
+    season, today = lg["season"], as_of(lg)
+    weeks = weeks_for_league(cur, lg)
+    begun = [w for w in weeks if w["start"] <= today]
+    if window == "season":
+        start = begun[0]["start"] if begun else today
+    elif window in ("w2", "w4", "w6"):
+        start = begun[-int(window[1:]):][0]["start"] if begun else today
+    else:
+        raise ValueError("window must be season, w2, w4 or w6")
+    rows = _rows(cur, season, weeks, league_rules(cur, scenario), start, today, with_weeks=with_weeks)
     for n, eid in enumerate(sorted(rows, key=lambda e: rows[e]["max"] or 0, reverse=True), 1):
         rows[eid]["rank"] = n
     return {"window": window, "season": season, "as_of": today.isoformat(), "start": start.isoformat(),
             "players": rows}
+
+
+
+def as_of_moments(cur, scenario: str, moments) -> list[dict]:
+    """For each (moment, ids): those players' / NBA teams' season MAX / AVG / GP from games over before that moment
+    (a trade's latest move; commissioner 2026-12-14: "stats as of the latest trade transaction date"). The same
+    numbers the Players page would have shown then. League, weeks and rules are read once for all of them."""
+    from zoneinfo import ZoneInfo
+
+    from .engine import league, weeks_for_league
+    from .scoring import league_rules
+
+    lg = league(cur, scenario)
+    weeks = weeks_for_league(cur, lg)
+    rules = league_rules(cur, scenario)
+    out = []
+    for before, ids in moments:
+        day = before.astimezone(ZoneInfo("America/Chicago")).date()
+        begun = [w for w in weeks if w["start"] <= day]
+        if not begun or not ids:
+            out.append({})
+            continue
+        rows = _rows(cur, lg["season"], weeks, rules, begun[0]["start"], day, ids=ids, before=before)
+        out.append({eid: {k: r[k] for k in ("max", "avg", "gp")} for eid, r in rows.items()})
+    return out

@@ -566,6 +566,17 @@ out, players in, its own drops); the other team accepts (with its drops) or decl
 rosters must end up legal (same rule as add/drop checkout) when sent, when accepted and again when the commissioner
 approves; nothing moves until approval. Everyone sees every trade. Logged as adds / drops "via trade". A trade's drops happen only on approval. A player locked on IR through week N can't be traded until week N (the next roster lock is his first free week); counteroffers mark the original Countered. *Checks:
 tests/integration/test_trades.py.*
+**2026-12-14 · Trades page visual update: every trade is one tile, its numbers as of the trade.** Open offers and
+past trades look the same: each team's side in its own color (left = the proposer, right = the other team), a slash
+between them in the status's color with the date, the status mark and its own label (Done, Offered, Accepted → to
+the commissioner, Declined, Cancelled, Countered, Commissioner declined); the buttons for whoever acts next sit under
+the tile. Each player shows his season MAX / AVG / GP as of the trade's latest move (only games over by then — the
+Players page's numbers at that moment; commissioner: "stats as of the latest trade transaction date"). His cutout's
+motion shadow is his NBA team's color, the same size on every player, trailing back toward the split (never the other
+fantasy team's color). No spotlight, bokeh, bubbles or watermark. League trades = the ones that happened; dead offers
+(declined, cancelled, countered, commissioner declined) fold under "Offers that didn't happen". Live trades 1–7 (the
+Oct 18 setup tests, all dead) aren't shown. *Protected by:* integration
+`test_listing_shows_each_players_numbers_as_of_the_trade` (tests/integration/test_trades.py).
 **2026-10-29 · A traded player never reads as a free-agent move.** Every moved player carries how he moved — via =
 'waivers' (won on a claim), 'trade' (got or sent in a trade) or none (free-agent add, plain drop) — on adds and drops
 alike: the Transaction Log, Home's league activity and the player page's Transactions. *Protected by:* integration

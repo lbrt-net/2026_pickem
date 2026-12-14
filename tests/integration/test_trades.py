@@ -114,3 +114,24 @@ def test_traded_player_locked_on_his_old_team_goes_to_waivers_when_dropped(leagu
     assert [r["team_id"] for r in cur.fetchall()] == [B]
     transactions.checkout(cur, S, ADMIN, A, [], ["pb2"], apply=True)
     assert "pb2" in waivers.on_waivers(cur, S)
+
+
+def test_listing_shows_each_players_numbers_as_of_the_trade(league):
+    """Commissioner 2026-12-14: a trade shows each player's season MAX / AVG / GP as of the trade's latest move — only
+    games over by then — the numbers the Players page showed at that moment."""
+    from datetime import date, datetime, timezone
+
+    from backend.fantasy_2026_27 import board
+    cur = league.cur
+    done_draft(cur)
+    tid = trades.propose(cur, S, owner(cur, A), A, B, ["pa1"], ["pb2"], [])
+    stats = lambda: {e["id"]: e["stats"] for t in trades.listing(cur, S)["trades"] if t["id"] == tid for e in t["give"] + t["get"]}  # noqa: E731
+    cur.execute("UPDATE fantasy_trades SET updated_at = %s WHERE id = %s", (datetime(2025, 10, 22, 18, tzinfo=timezone.utc), tid))
+    then = stats()
+    assert then["pa1"]["gp"] == 1 and then["pb2"]["gp"] == 1                         # g1 (Oct 21) only; g2 is Oct 23
+    cur.execute("UPDATE fantasy_trades SET updated_at = %s WHERE id = %s", (datetime(2025, 10, 24, 18, tzinfo=timezone.utc), tid))
+    later = stats()
+    assert later["pa1"]["gp"] == 2 and later["pa1"]["avg"] != then["pa1"]["avg"]
+    league.clock(date(2025, 10, 24))
+    now = board.actual(cur, S, "season")["players"]["pa1"]
+    assert {k: now[k] for k in ("max", "avg", "gp")} == later["pa1"]                  # the Players page's numbers then
