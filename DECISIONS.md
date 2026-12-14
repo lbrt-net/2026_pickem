@@ -490,6 +490,10 @@ wide misses ran against what the projections said, 1+ Game % against who played)
 
 **2026-10-19 · Injury weeks follow the current report.** After every injury pull the per-week projections are rebuilt:
 weeks ending before an Out player's return date are 0, and his return week counts only the games from that date on.
+**2026-12-13 · Only from today on:** a current injury takes out only his games from today until the return date; games
+before today count as usual (past weeks keep their projection). It had zeroed every week before the return date,
+played ones included, so the pop-up's week strip showed each played week as "Out" in red. *Protected by:*
+`test_week_projection.py::test_return_week_counts_only_games_after_the_return_date`.
 **2026-12-07 · NBA teams too:** the same pull rebuilds each NBA team's weeks (games, projection, PROJ MAX / MAX low /
 high) from its stored curve on the schedule and league weeks as they stand (`projections.reapply_team_schedule`). They
 had stayed as loaded preseason: the Cup's 2 unscheduled games were both guessed into Dec 7–13 (Hawks card 3 games vs

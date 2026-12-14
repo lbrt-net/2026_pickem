@@ -118,6 +118,10 @@ def test_return_week_counts_only_games_after_the_return_date():
     wp = projections.week_projection(curve, {1: 3, 2: 3, 3: 3}, weeks, None, d(2026, 11, 8), dates)
     assert [w["plays"] for w in wp] == [0, 0, 1]          # out weeks 1–2; back Nov 8 = only that game in week 3
     assert [w["can"] for w in wp] == [0, 0, 1]            # the games shown: what he can play, not his team's 3
+    # hurt now (today = Oct 28, in week 2): the injury takes out only games from today on (2026-12-13) — week 1 is
+    # untouched, week 2 keeps its Oct 27 game, week 3 is still only the return-day game
+    wp = projections.week_projection(curve, {1: 3, 2: 3, 3: 3}, weeks, None, d(2026, 11, 8), dates, d(2026, 10, 28))
+    assert [w["can"] for w in wp] == [3, 1, 1] and wp[0]["plays"] == 3 and wp[0]["e"] > 0
 
 
 def test_pickups_only_for_winless_teams(league):

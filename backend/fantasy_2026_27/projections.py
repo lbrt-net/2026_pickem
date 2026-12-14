@@ -20,7 +20,7 @@
   ranked on box-score averages).
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from math import comb, erf
 
 from psycopg2.extras import Json
@@ -440,20 +440,22 @@ def week_dist(level: float, cv: float, factors: list[float], avail: dict | None,
 
 
 def week_projection(curve: dict, games_by_week: dict, weeks: list[dict], avail: dict | None = None,
-                    out_until: date | None = None, dates_by_week: dict | None = None) -> list[dict]:
+                    out_until: date | None = None, dates_by_week: dict | None = None, today: date | None = None) -> list[dict]:
     """His projected weekly score for each fantasy week: the curve at the number of games he plays, weighted by the
     chance of playing each number (availability) — 0 games = 0. A week that ends before a known injury's return date
-    (out_until, current ESPN report) is 0."""
+    (out_until, current ESPN report) is 0. Only games from today on (today given): an injury now says nothing about
+    games already played (2026-12-13: the pop-up's week strip showed every past week of an injured player as Out)."""
     out = []
+    lo = today or date.min
     for w in weeks:
         n = games_by_week.get(w["week"], 0)
-        if out_until and w["end"] < out_until:
-            n_play = 0
-        elif out_until and dates_by_week and w["start"] < out_until:
-            # the week he's due back: only its games on or after the return date (2026-10-19)
-            n_play = sum(1 for d in dates_by_week.get(w["week"], []) if d >= out_until)
-        else:
+        if not out_until or w["start"] >= out_until or w["end"] < lo:
             n_play = n
+        elif dates_by_week:
+            # the games he can play: those before today and those on or after his return date (2026-10-19 / 12-13)
+            n_play = sum(1 for d in dates_by_week.get(w["week"], []) if not (lo <= d < out_until))
+        else:
+            n_play = 0 if w["end"] < out_until else n
         dist = _games_dist(n_play, avail) if n_play else [1.0]
         # games = his team's games; can = the ones he's eligible for (0 before an Out player's return, his return
         # week only the games from that date on); plays = how many he's expected to play
@@ -485,6 +487,8 @@ def apply_schedule(cur, season: str) -> dict:
     cur.execute("""SELECT player_id, return_date FROM nba_injuries
                    WHERE status IN ('Out', 'Out For Season', 'Suspension') AND return_date IS NOT NULL AND player_id IS NOT NULL""")
     out_until = {r["player_id"]: r["return_date"] for r in cur.fetchall()}
+    from backend.config import CENTRAL  # the league's date
+    today = datetime.now(CENTRAL).date()
     cur.execute("SELECT player_id, nba_team, proj_week FROM fantasy_pool WHERE season = %s AND proj_week IS NOT NULL", (season,))
     n = 0
     for r in cur.fetchall():
@@ -493,7 +497,7 @@ def apply_schedule(cur, season: str) -> dict:
             continue
         curve = r["proj_week"]
         wp = week_projection(curve, tg[r["nba_team"]], weeks, curve.get("avail"), out_until.get(r["player_id"]),
-                             tdates.get(r["nba_team"]))
+                             tdates.get(r["nba_team"]), today)
         # The curve's availability summary follows the weeks: expected games = the games he's expected to play on this
         # schedule (current injuries and return dates included); the injury-free figure stays as games_healthy.
         if curve.get("avail"):
