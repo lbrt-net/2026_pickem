@@ -89,7 +89,7 @@ def _score(cur, L: dict, games: list[dict]) -> tuple[dict, dict, dict]:
 
 def _bests(wk: dict | None, games: list[dict], scored: dict) -> tuple[dict, dict]:
     """Over the fantasy week: entity id -> (best points, its game id) (MAX; the first game reaching it is the one), and
-    player id -> games played (live counted)."""
+    entity id -> games played (live counted; players and NBA teams)."""
     best, gp = {}, {}
     for g in games:
         if not wk or not (wk["start"] <= g["game_date"] <= wk["end"]):
@@ -102,6 +102,7 @@ def _bests(wk: dict | None, games: list[dict], scored: dict) -> tuple[dict, dict
             if p["id"] not in best or p["fp"] > best[p["id"]][0]:
                 best[p["id"]] = (p["fp"], g["game_id"])
         for t, v in sc["teams"].items():
+            gp[t] = gp.get(t, 0) + 1
             if v["fp"] is not None and (t not in best or v["fp"] > best[t][0]):
                 best[t] = (v["fp"], g["game_id"])
     return best, gp
@@ -119,7 +120,17 @@ def _leader(p: dict, g: dict, L: dict, gp: dict) -> dict:
     home = p["team"] == g["home_team"]
     return {"id": p["id"], "name": p["name"], "team": p["team"], "fp": p["fp"], "game_id": g["game_id"],
             "date": g["game_date"].isoformat(), "opp": g["away_team"] if home else g["home_team"], "home": home,
-            "live": g["status"] == "live", "owner": L["owner"].get(p["id"]), "gp": gp.get(p["id"], 0)}
+            "live": g["status"] == "live", "owner": L["owner"].get(p["id"]), "gp": gp.get(p["id"], 0),
+            **({"kind": p["kind"], "pace": p["pace"]} if p.get("kind") else {})}
+
+
+def _team_row(t: str, tv: dict | None) -> dict | None:
+    """An NBA team as one of the game's / day's / week's rows (commissioner, 2026-12-14: teams count like players):
+    its fantasy points, or live before the 4th quarter only its pace (Matchup's rule; pace = True, shown in italics)."""
+    v = tv and (tv["fp"] if tv["fp"] is not None else tv["pace"])
+    if v is None:
+        return None
+    return {"id": t, "name": t, "team": t, "kind": "nba_team", "fp": round(v, 1), "pace": tv["fp"] is None}
 
 
 def _counts(cur, season: str) -> dict:
@@ -147,29 +158,27 @@ def view(cur, scenario: str, day: date | None = None) -> dict:
         if g["game_date"] != d:
             continue
         players = sorted((scored.get(g["game_id"]) or {}).get("players", []), key=lambda p: (-p["fp"], p["name"] or ""))
-        for p in players:
+        tscores = (scored.get(g["game_id"]) or {}).get("teams", {})
+        for p in players + [r for r in (_team_row(t, tscores.get(t)) for t in (g["away_team"], g["home_team"])) if r]:
             day_rows.append(_leader(p, g, L, gp))
         head = _head(g, states)
-        tscores = (scored.get(g["game_id"]) or {}).get("teams", {})
         for side in head["teams"]:  # each team's top 3: its players and the NBA team itself (commissioner, 2026-12-14)
             t = side["team"]
             cand = [{"id": p["id"], "name": p["name"], "team": p["team"], "fp": p["fp"], "owner": L["owner"].get(p["id"]),
                      "best": bool(L["best_mode"]["player"] and best.get(p["id"], (None, None))[1] == g["game_id"])}
                     for p in players if p["team"] == t]
-            tv = tscores.get(t)
-            v = tv and (tv["fp"] if tv["fp"] is not None else tv["pace"])
-            if v is not None and tv:  # live before the 4th quarter: only its pace (Matchup's rule), shown in italics
-                cand.append({"id": t, "name": t, "team": t, "kind": "nba_team", "fp": round(v, 1), "pace": tv["fp"] is None,
-                             "owner": L["owner"].get(t),
+            tr = _team_row(t, tscores.get(t))
+            if tr:
+                cand.append({**tr, "owner": L["owner"].get(t),
                              "best": bool(L["best_mode"]["team"] and best.get(t, (None, None))[1] == g["game_id"])})
             side["top"] = sorted(cand, key=lambda x: (-x["fp"], x["name"] or ""))[:GAME_TOP]
         out_games.append(head)
     day_rows.sort(key=lambda x: (-x["fp"], x["name"] or ""))
 
     week_rows = []
-    for pid, (fp, gid) in best.items():
-        p = next((x for x in scored[gid]["players"] if x["id"] == pid), None)
-        if p:  # NBA teams are in `best` too; the leaders are players
+    for eid, (fp, gid) in best.items():  # players and NBA teams (2026-12-14), each at his / its best game
+        p = next((x for x in scored[gid]["players"] if x["id"] == eid), None) or _team_row(eid, scored[gid]["teams"].get(eid))
+        if p:
             week_rows.append(_leader(p, by_id[gid], L, gp))
     week_rows.sort(key=lambda x: (-x["fp"], x["name"] or ""))
 

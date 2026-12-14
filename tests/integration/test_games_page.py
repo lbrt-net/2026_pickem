@@ -37,6 +37,11 @@ def test_day_shows_each_games_top_three_and_both_leader_lists(league):
     assert wk["pa1"]["game_id"] == "g1" and wk["pa1"]["opp"] == "BBB" and wk["pa1"]["home"] and wk["pa1"]["gp"] == 2
     assert wk["pa1"]["date"] == "2025-10-21" and wk["pa1"]["owner"] == A and wk["pb2"]["owner"] == B
     assert [r["fp"] for r in v["week_top"]] == sorted((r["fp"] for r in v["week_top"]), reverse=True)
+    # the leaders count NBA teams like players (2026-12-14): the day's teams at their game, the week's at their best game
+    day_tm = {r["id"]: r for r in v["day_top"] if r.get("kind") == "nba_team"}
+    assert set(day_tm) == {"AAA", "BBB"} and day_tm["AAA"]["fp"] == tm["AAA"]["fp"] and day_tm["AAA"]["opp"] == "BBB"
+    wk_tm = {r["id"]: r for r in v["week_top"] if r.get("kind") == "nba_team"}
+    assert set(wk_tm) == {"AAA", "BBB", "CCC"} and wk_tm["AAA"]["gp"] == 2 and wk_tm["CCC"]["gp"] == 2
 
 
 def test_paging_the_day_moves_the_week(league):

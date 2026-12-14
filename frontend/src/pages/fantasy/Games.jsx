@@ -44,13 +44,12 @@ function GameCard({ g, teamsById }) {
           <div key={t.team} className="ng-col">
             {[0, 1, 2].map(i => {
               const p = (t.top || [])[i];
-              const tm = p?.kind === "nba_team";  // the NBA team itself can be in its top 3 (2026-12-14)
               return p ? (
                 <div key={p.id} className="ng-row">
-                  {tm ? <span className="ng-tlogo"><NbaTeamSquare tricode={p.team} size={20} /></span> : <Pic id={p.id} team={p.team} w={30} h={22} />}
-                  <EntityLink id={p.id} name={tm ? NBA_TEAMS[p.team]?.nickname || p.team : initialLast(p.name)} />
+                  <Face r={p} w={30} h={22} />
+                  <EntityLink id={p.id} name={rowName(p)} />
                   <Owner team={teamsById[p.owner]} />
-                  <span className={`ng-fp${p.best && p.owner ? " best" : ""}`}>{p.pace ? <i>{f1(p.fp)}</i> : f1(p.fp)}</span>
+                  <span className={`ng-fp${p.best && p.owner ? " best" : ""}`}>{fpText(p)}</span>
                 </div>
               ) : <div key={`e${i}`} className="ng-row" />;
             })}
@@ -120,6 +119,14 @@ function Calendar({ day, counts, first, last, onPick }) {
   );
 }
 
+// a row's picture and name: a player's headshot + "J. Tatum", or an NBA team's logo + "Celtics" (teams count like
+// players in a game's top 3 and the leaders, 2026-12-14); a live team's pace is in italics (Matchup's rule)
+const isTeam = r => r?.kind === "nba_team";
+const Face = ({ r, w, h }) => (isTeam(r) ? <span className="ng-tlogo" style={{ width: w, height: h }}><NbaTeamSquare tricode={r.team} size={h - 2} /></span>
+  : <Pic id={r.id} team={r.team} w={w} h={h} />);
+const rowName = r => (isTeam(r) ? NBA_TEAMS[r.team]?.nickname || r.team : initialLast(r.name));
+const fpText = r => (r.pace ? <i>{f1(r.fp)}</i> : f1(r.fp));
+
 const ONE_STACK_TOP = 5;  // leaders shown when everything is one column (the rest: .ng-more, hidden by Games.css)
 
 function Leaders({ rows, teamsById, mode, onMode, span }) {
@@ -132,16 +139,16 @@ function Leaders({ rows, teamsById, mode, onMode, span }) {
       <div className={`ng-lrow ng-lhead${mode === "week" ? " wk" : ""}`}><span /><span /><span /><span />{mode === "week" && <span>GP</span>}<span>FP</span></div>
       <ol>
         {rows.map((r, i) => (
-          <li key={r.id} className={`ng-lrow${mode === "week" ? " wk" : ""}${r.live ? " live" : ""}${i >= ONE_STACK_TOP ? " ng-more" : ""}`}>
+          <li key={`${r.id}-${r.game_id}`} className={`ng-lrow${mode === "week" ? " wk" : ""}${r.live ? " live" : ""}${i >= ONE_STACK_TOP ? " ng-more" : ""}`}>
             <span className="ng-rk">{i + 1}</span>
-            <Pic id={r.id} team={r.team} w={36} h={26} />
+            <Face r={r} w={36} h={26} />
             <span className="ng-who">
-              <EntityLink id={r.id} name={initialLast(r.name)} />
+              <EntityLink id={r.id} name={rowName(r)} />
               <small>{r.home ? "vs" : "@"} {r.opp} · {dayShort(r.date)}</small>
             </span>
             <Owner team={teamsById[r.owner]} />
             {mode === "week" && <span className="ng-gp">{r.gp}</span>}
-            <span className="ng-fp">{f1(r.fp)}</span>
+            <span className="ng-fp">{fpText(r)}</span>
           </li>
         ))}
       </ol>

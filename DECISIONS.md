@@ -53,7 +53,7 @@ rework: "top 3 by team"), and "Box score ›" along the bottom of the card; away
 included (a narrow card shows the owner's icon without the abbreviation). Pictures are the
 players' and NBA teams', not the fantasy teams'; an owner is shown as his fantasy team's icon and abbreviation. An
 owned player's best game of the fantasy week so far is underlined (the game that counts). Beside the games, the
-leaders (top 10): Daily = that day's best single games; Weekly = the fantasy week that day is in, one row per player at
+leaders (top 10; players and NBA teams alike, 2026-12-14): Daily = that day's best single games; Weekly = the fantasy week that day is in, one row per player at
 his best game (MAX). Paging to Dec 14 moves Daily to Dec 14 and Weekly to the next week. Each leader: who he did it
 against, the date, his owner, games played that week (GP), fantasy points; no stat line. Daily has no GP column (always 1). A game's page = its
 fantasy box score, one team at a time (a team toggle, `?team=`, away first), one table so the Team row's owner and FP
