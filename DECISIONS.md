@@ -542,10 +542,18 @@ Coming off the report has no ESPN entry left, so it shows the sync that saw it.
 ## One truth per fact
 
 **2026-10-18 · Every fact has one source; every page agrees (DATA.md).** Positions and NBA teams come from the season
-pool, copied to the old player table by `truth.sync` (startup, any pool change, nightly; real trades move a player's
-NBA team to his latest game's team). Projections shown anywhere use `shown_max`. Ownership and spots come from the live
+pool, copied to the old player table by `truth.sync` (startup, any pool change, nightly, and the live pull when a box
+score shows a new team; real trades move a player's NBA team to his latest game's team). Projections shown anywhere use `shown_max`. Ownership and spots come from the live
 rosters; the draft from its permanent record; team identity from `fantasy_teams`. *Checks:*
 `tests/integration/test_one_truth.py` (CI) and `scripts/data_audit.py` (run by `check_site.py` after every deploy).
+
+**2026-12-13 · A traded player moves the moment he plays for his new team, and his week keeps both teams' games.**
+Porter Jr. (BKN → NOP) played his first NOP game live while every page still had him on BKN until the 4 AM nightly:
+no game today, his live points uncounted (Murphy, Poole, Mann, three others the same day). Now the live pull runs
+`truth.sync` as soon as a box score shows a player on a team other than his pool team (`truth.traded_in`), and the
+week view gives a player each date's game for the team he was with then — his first game for a team to his first for
+the next, his NBA team after his last game (the pop-up's game log rule). *Checks:*
+`tests/integration/test_traded_player_week.py`.
 
 ## Positions
 

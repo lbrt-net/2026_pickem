@@ -267,8 +267,10 @@ def pull_today() -> dict:
     except Exception as e:  # noqa: BLE001 — recorded for the relay, then raised as before
         _health(False, f"{type(e).__name__}: {e}")
         raise
+    from ..fantasy_2026_27 import truth
     conn = get_db()
     out = []
+    moved = False
     try:
         with conn.cursor() as cur:
             for g in board:
@@ -295,8 +297,17 @@ def pull_today() -> dict:
                     import logging
                     logging.getLogger("nba.live").exception("live pull of %s failed", g["gameId"])
                     out.append({"game_id": g["gameId"], "status": "error", "error": f"{type(e).__name__}: {e}"[:500]})
+            # a player in a box score for a new team (a real trade) moves now, not at the 4 AM nightly (truth.traded_in)
+            try:
+                moved = truth.traded_in(cur, [r["game_id"] for r in out if r.get("status") not in ("error", "scheduled")])
+                conn.commit()
+            except Exception:  # noqa: BLE001 — the check never stops the pull
+                conn.rollback()
+                logging.getLogger("nba.live").exception("trade check failed")
     finally:
         conn.close()
+    if moved:
+        truth.run_sync("live")
     errs = [g for g in out if g.get("status") == "error"]
     _health(not errs, errs[0]["error"] if errs else None)
     return {"games": out, "any_live": any(g.get("gameStatus") == 2 for g in board),

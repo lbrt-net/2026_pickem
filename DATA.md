@@ -7,7 +7,7 @@ one source; every page reads it (or a mirror that is kept equal to it automatica
 | Fact | Source of truth | Mirrors kept equal | How it stays equal | Checked by |
 |---|---|---|---|---|
 | Player position (G / F / C) | season pool `fantasy_pool.position` (role-based; league vote 2026-10-17) | `fantasy_players.position` (rosters, seating, lineups, transaction log, trades read it) | `truth.sync` at startup, after every pool load / rebuild / new-player add, nightly | `test_one_truth.py`, `test_position_sync.py`, `data_audit.py` |
-| Player NBA team | `fantasy_pool.nba_team`, moved to the team of his latest regular-season game (real trades) | `fantasy_players.nba_team` | same `truth.sync` | same |
+| Player NBA team | `fantasy_pool.nba_team`, moved to the team of his latest regular-season game (real trades) | `fantasy_players.nba_team` | same `truth.sync`, plus the live pull the moment a box score shows a new team (`truth.traded_in`) | same, `test_traded_player_week.py` |
 | PROJ MAX / AVG / GP shown anywhere | `projections.shown_max` over `fantasy_pool.proj_weeks` (the draft list's number) | — (board, player page, pop-up, Draft Grades, roster bars all call it) | one function | `data_audit.py` (board vs player page vs Draft Grades) |
 | A player's chance of playing each game this week (weekly number, 1+ Game %, win chance) | `lineup._chances`: healthy = his own per-game chance (scattered misses, `proj_week.avail.q`); missed his last games = miss-streak chances; ESPN Out = 0 | — | one function | `test_week_projection.py` |
 | Game-to-game spread (weekly number, recap's frozen projection) | `projections.game_cv`: the model curve's spread, 25/75 with his own last-4-weeks spread | — | one function | `test_week_projection.py` |

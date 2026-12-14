@@ -2,7 +2,8 @@
 
 A player's position and NBA team live in two tables: the season pool (fantasy_pool — the truth, what every page
 shows) and fantasy_players (read by rosters, seating, lineups, the transaction log, trades). `sync` makes the second
-match the first, and is run everywhere either can change: app startup, after any pool load / rebuild, and every night.
+match the first, and is run everywhere either can change: app startup, after any pool load / rebuild, every night, and by the live pull
+the moment a box score shows a player on a new team (traded_in).
 
 NBA team: a player traded for real moves to the team of his latest regular-season game this season (the pool keeps
 his preseason team otherwise). Position never comes from box scores once the pool exists — the role-based pool
@@ -47,6 +48,22 @@ def sync(cur) -> dict:
     return out
 
 
+def traded_in(cur, game_ids: list[str]) -> bool:
+    """Does any of these games' box scores have a player on a team other than his pool's? The live pull runs the sync
+    when so (2026-12-13: Porter Jr., Murphy, Poole and Mann played their first games after a trade while every page
+    still had their old teams until the 4 AM nightly — the new team's game missing, its live points uncounted)."""
+    if not game_ids:
+        return False
+    cur.execute("""
+        SELECT 1 FROM nba_player_games g JOIN nba_games n ON n.game_id = g.game_id
+        JOIN fantasy_pool fp ON fp.player_id = g.player_id AND fp.season = (SELECT max(season) FROM fantasy_pool)
+        WHERE g.game_id = ANY(%s::text[]) AND g.season = fp.season AND n.game_type = 'regular' AND g.minutes > 0
+          AND g.team IS NOT NULL AND fp.nba_team IS DISTINCT FROM g.team
+        LIMIT 1
+    """, (list(game_ids),))
+    return cur.fetchone() is not None
+
+
 def run_sync(why: str) -> dict:
     """sync() in its own transaction (startup, nightly); never raises."""
     try:
@@ -59,6 +76,10 @@ def run_sync(why: str) -> dict:
             conn.close()
         if out["teams"] or out["players"]:
             log.warning("truth sync (%s): %s", why, out)
+        if out["teams"]:  # his weeks ahead on his new team's schedule (per-week projection, PROJ MAX), as after an injury
+            import threading  # change; in the background so startup and the live pull don't wait for it
+            from ..nba.injuries import _reapply_schedule
+            threading.Thread(target=_reapply_schedule, daemon=True).start()
         return out
     except Exception as e:  # noqa: BLE001 — a sync failure must not take the site down
         log.warning("truth sync (%s) failed: %s", why, e)

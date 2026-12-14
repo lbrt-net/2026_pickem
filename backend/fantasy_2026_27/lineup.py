@@ -176,6 +176,49 @@ def _week_games(cur, season: str, week: dict, tricodes: list[str]) -> dict:
 
 
 _started = etch_mod.started
+_NEVER = datetime.max.replace(tzinfo=timezone.utc)
+
+
+def _stints(rows: list[tuple]) -> list[list]:
+    """[(date, game id, team)] in date order → [[team, first date, last date]] (player_page._stints, from box rows)."""
+    out = []
+    for d, _, t in rows:
+        if out and out[-1][0] == t:
+            out[-1][2] = d
+        else:
+            out.append([t, d, d])
+    return out
+
+
+def _his_games(e: dict, games: dict, stints: dict) -> list[tuple[dict, str]]:
+    """[(game, the team he plays it for)] this week, in date order.
+
+    A traded player plays each date for the team he was with then (2026-12-13: Porter Jr. went BKN → NOP mid-week; his
+    NOP game was missing and its live points uncounted while his NBA team still read BKN). A stint runs from his first
+    game for a team to his first game for the next; before his first game, the first stint's team; after his last
+    game, his NBA team (the pool's, DATA.md) — the pop-up's game log rule (player_page.season_log). NBA teams, and
+    players with no games yet this season: the team's own schedule."""
+    own = e["nba_team"]
+    st = stints.get(e["id"]) if e["kind"] == "player" else None
+    if not st:
+        return [(g, own) for g in games.get(own, [])]
+    last = st[-1][2]
+
+    def team_on(d):
+        if d > last:
+            return own
+        t = st[0][0]
+        for team, first, _ in st:
+            if first > d:
+                break
+            t = team
+        return t
+    mine = {}
+    for team in {s_[0] for s_ in st} | {own}:
+        for g in games.get(team, []):
+            if team_on(g["game_date"]) == team:
+                mine[g["game_id"]] = (g, team)
+    return sorted(mine.values(), key=lambda x: (x[0]["game_date"], x[0]["tipoff_utc"] or _NEVER))
 
 
 def _locked(entry: dict, games: dict, today: date, replay: bool) -> bool:
@@ -757,7 +800,7 @@ def _live_info(cur, e: dict, gl: list[dict], box_rows: dict, rules: dict, labels
             "proj_end": g.get("proj_end") if e["kind"] == "player" else None, "proj_sd": g.get("proj_sd"),
             "best": round(best, 1) if best is not None else None, "oncourt": False, "min": None, "updates": [],
             # the game's score from his team's side: "MIN 28 – 24 NYK"
-            "team": e.get("nba_team"), "opp": g["opp"], "home": g["home"],
+            "team": g.get("team") or e.get("nba_team"), "opp": g["opp"], "home": g["home"],
             "score": ([st.get("home_score"), st.get("away_score")] if g["home"] else [st.get("away_score"), st.get("home_score")])}
     # the prior best game (players and NBA teams): its date / opponent / minutes for the schedule cell
     pb = max((x for x in gl if x is not g and x["points"] is not None), key=lambda x: x["points"], default=None)
@@ -839,9 +882,8 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
     else:
         roster = live
     is_current = bool(current and current["week"] == week["week"])
-    games = _week_games(cur, season, week, sorted({e["nba_team"] for e in roster if e["nba_team"]}))
-
     pids = [e["id"] for e in roster if e["kind"] == "player"]
+    played_for = {}  # player id -> [(date, game id, team)] his games this season (minutes > 0): his stints (_his_games)
     box = {}  # (player_id, game_id) -> points
     box_rows = {}  # (player_id, game_id) -> the box score row
     scores = {}  # player id / tricode -> game scores (this season, + last season when thin)
@@ -868,7 +910,7 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
         curves = {}
     if pids:
         cur.execute("""
-            SELECT pg.player_id, pg.game_id, g.game_date, pg.pts, pg.fgm, pg.fga, pg.fg3m, pg.ftm, pg.fta, pg.oreb, pg.dreb,
+            SELECT pg.player_id, pg.game_id, g.game_date, pg.team, pg.pts, pg.fgm, pg.fga, pg.fg3m, pg.ftm, pg.fta, pg.oreb, pg.dreb,
                    pg.ast, pg.stl, pg.blk, pg.tov, pg.blkd, pg.clutch_pts, pg.minutes
             FROM nba_player_games pg JOIN nba_games g ON g.game_id = pg.game_id
             WHERE pg.season = %s AND g.game_type = 'regular' AND g.game_date <= %s AND pg.player_id = ANY(%s::text[])
@@ -876,6 +918,8 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
         sums = {}
         for r in cur.fetchall():
             if r["minutes"] > 0:
+                if r["team"]:
+                    played_for.setdefault(r["player_id"], []).append((r["game_date"], r["game_id"], r["team"]))
                 p = player_points(r, rules)
                 box[(r["player_id"], r["game_id"])] = p
                 box_rows[(r["player_id"], r["game_id"])] = r
@@ -917,6 +961,11 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
             """, (back, empty))
             for r in cur.fetchall():
                 scores.setdefault(r["player_id"], []).append(player_points(r, rules))
+    stints = {pid: _stints(sorted(v)) for pid, v in played_for.items()}
+    # the week's games of the roster's NBA teams and of every team its players have played for this season: a player
+    # traded mid-week keeps the games he played for his old team and gets his new team's (_his_games)
+    games = _week_games(cur, season, week, sorted({e["nba_team"] for e in roster if e["nba_team"]}
+                                                  | {s_[0] for st in stints.values() for s_ in st}))
 
     tris = [e["id"] for e in roster if e["kind"] == "nba_team"]
     if tris:
@@ -982,8 +1031,10 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
         hurt = inj.get(e["id"]) if e["kind"] == "player" else None
         hurt_now = inj_all.get(e["id"]) if e["kind"] == "player" else None
         can_play = 0  # games left this week he isn't on the report as out for
-        for g in games.get(e["nba_team"], []):
-            home = g["home_team"] == e["nba_team"]
+        mine = _his_games(e, games, stints)  # [(game, the team he plays it for)]
+        my_games = [g for g, _ in mine]
+        for g, tm in mine:
+            home = g["home_team"] == tm
             opp = g["away_team"] if home else g["home_team"]
             played = g["game_date"] <= today and g["status"] == "final" if not replay else g["game_date"] <= today
             live_now = not played and g["status"] == "live"  # in progress: its points so far count, updated every pull
@@ -1033,7 +1084,7 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                 glabel = label
             else:
                 bd_g, glabel = team_bd.get(g["game_id"]) or {}, tlabel
-            gl.append({"game_id": g["game_id"], "date": g["game_date"].isoformat(), "opp": opp, "home": home, "played": played,
+            gl.append({"game_id": g["game_id"], "date": g["game_date"].isoformat(), "team": tm, "opp": opp, "home": home, "played": played,
                        "out": missing,
                        "tipoff": g["tipoff_utc"].isoformat() if g.get("tipoff_utc") else None,
                        "points": round(pts, 1) if pts is not None else None,
@@ -1073,12 +1124,12 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
             hist = [x + shift for x in hist]
         # each game still to come: his number × that game's factor (players; an NBA team's games stay 1.0)
         gf = {}
-        for x, g in zip(gl, games.get(e["nba_team"], [])):
+        for x, g in zip(gl, my_games):
             if not x["played"]:
                 gf[g["game_id"]] = game_factors.factor(opp_tbl, x["opp"], x["home"], g["game_date"]) if e["kind"] == "player" else 1.0
                 if game_proj is not None:
                     x["proj"] = round(game_proj * gf[g["game_id"]], 1)
-        ahead = [gf[g["game_id"]] for x, g in zip(gl, games.get(e["nba_team"], [])) if not x["played"] and not x["out"] and not x.get("live")]
+        ahead = [gf[g["game_id"]] for x, g in zip(gl, my_games) if not x["played"] and not x["out"] and not x.get("live")]
         live_proj, live_extra = None, None
         if e["kind"] == "player":
             lg_ = next((x for x in gl if x.get("live")), None)
@@ -1202,7 +1253,7 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                                             sum(1 for x in gl if x["out"] and not x["played"]), recent),
                     # One game's projection (shown under each future game): the average game in the projection input.
                     "game_proj": round(game_proj, 1) if game_proj is not None else None,
-                    "locked": is_current and _locked(e, games, today, replay),
+                    "locked": is_current and bool(my_games) and _started(my_games[0], today, replay),
                     # how much his week can still swing (variance of `projected`): the win chance (winprob.py)
                     "proj_var": round(pvar, 2), "proj_q": pq or None})
     starters = sum(x["week_score"] or 0 for x in out if x["slot"] not in ("BENCH", "IR"))
