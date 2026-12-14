@@ -57,7 +57,9 @@ its fantasy points by its own scoring parts (<125, SCV, …); then the players w
 shows on phones), MIN and fantasy points by category in the player page's game log order (Scoring / Playmaking / Boards
 / Stocks; a category that scored nothing is blank). A coach's-decision DNP stays a row; players not in the game at all
 (inactive, didn't dress, not with the team: INACTIVE_ / DND_ / NWT_) are one short "Inactive" list under the table with
-the reason and their owner. Phones: Games / Leaders switch; the box score scrolls sideways
+the reason and their owner. Room goes to the leaders first (commissioner, 2026-12-13): one column (phones) = the leaders, top 5, over the
+games; wider, one column of games beside the leaders (top 10); wider still, two columns of games beside them. The box
+score scrolls sideways
 under the pinned names. Points come from the stored box scores (the live pull writes them during games); NBA teams use
 the same rule as Matchup (`lineup.team_game_score`: before the 4th quarter only a pace, in italics). *Protected by:*
 tests/integration/test_games_page.py, tests/test_team_game_score.py.

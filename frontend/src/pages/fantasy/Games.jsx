@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import FantasyShell from "../../components/fantasy/FantasyShell";
 import { Owner, Pic, ScoreStrip } from "../../components/fantasy/GameBits";
@@ -56,6 +56,8 @@ function GameCard({ g, teamsById }) {
   );
 }
 
+const ONE_STACK_TOP = 5;  // leaders shown when everything is one column (the rest: .ng-more, hidden by Games.css)
+
 function Leaders({ rows, teamsById, mode, onMode, span }) {
   return (
     <aside className="ng-top">
@@ -66,7 +68,7 @@ function Leaders({ rows, teamsById, mode, onMode, span }) {
       <div className={`ng-lrow ng-lhead${mode === "week" ? " wk" : ""}`}><span /><span /><span /><span />{mode === "week" && <span>GP</span>}<span>FP</span></div>
       <ol>
         {rows.map((r, i) => (
-          <li key={r.id} className={`ng-lrow${mode === "week" ? " wk" : ""}${r.live ? " live" : ""}`}>
+          <li key={r.id} className={`ng-lrow${mode === "week" ? " wk" : ""}${r.live ? " live" : ""}${i >= ONE_STACK_TOP ? " ng-more" : ""}`}>
             <span className="ng-rk">{i + 1}</span>
             <Pic id={r.id} team={r.team} w={36} h={26} />
             <span className="ng-who">
@@ -112,7 +114,6 @@ export default function Games() {
 
   const go = (d, m = mode) => setParams({ ...(d ? { day: d } : {}), ...(m === "week" ? { top: "week" } : {}) }, { replace: false });
   const games = data?.games || [];
-  const [zone, setZone] = useState("games"); // phones: one zone at a time (DESIGN.md "Phones")
   const wk = data?.week;
   const span = mode === "week" ? (wk ? `${wk.label} · ${md(wk.start)} – ${md(wk.end)}` : "") : dayShort(day);
 
@@ -126,8 +127,10 @@ export default function Games() {
         </span>
         <button type="button" className="ng-today" disabled={day === today} onClick={() => go(today)}>Today</button>
       </div>
-      <div className="ng-zones"><Seg options={[["games", "Games"], ["top", "Leaders"]]} value={zone} onChange={setZone} /></div>
-      <div className="ng-main" data-zone={zone}>
+      {/* room goes to the leaders first (commissioner, 2026-12-13): one column = leaders (top 5) over the games; then
+          one column of games beside the leaders (top 10); then two columns of games beside them (Games.css @container) */}
+      <div className="ng-wrap">
+      <div className="ng-main">
         <div className="ng-games">
           {data === undefined ? <div className="ng-wait" />
             : data === null ? <p className="ng-none">Couldn’t load the games.</p>
@@ -136,6 +139,7 @@ export default function Games() {
         </div>
         <Leaders rows={(mode === "week" ? data?.week_top : data?.day_top) || []} teamsById={teamsById} mode={mode}
           onMode={m => go(dayParam, m)} span={span} />
+      </div>
       </div>
     </FantasyShell>
   );

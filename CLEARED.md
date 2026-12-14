@@ -14,7 +14,7 @@ League settings (re-cleared), Join (re-cleared), and after the row-font pass: Ma
 
 ## NBA Games — `/fantasy/2026_27/games` (built 2026-12-13)
 - [ ] Day page: game cards (score / clock, each team's top 3 with pictures, two cards a row, owner icon + abbreviation, owned week bests underlined, Box score link); day arrows / Today; live refresh
-- [ ] Leaders: Daily / Weekly (week of the day shown), opponent, date, owner, GP (Weekly only), FP; phone Games / Leaders switch
+- [ ] Leaders: Daily / Weekly (week of the day shown), opponent, date, owner, GP (Weekly only), FP; layout by width: one column = leaders (top 5) over the games, then one games column beside the leaders (top 10), then two
 - [ ] Game page `/games/:id`: team toggle; team table (FP + its scoring parts); players (FP, MIN, fantasy points by category); coach's-decision DNPs as rows; Inactive list underneath; phone sideways scroll
 - [ ] Sidebar order: NBA Games under Matchup; Recap above Draft; Winnings above Rules
 
