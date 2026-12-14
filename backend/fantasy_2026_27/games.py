@@ -150,10 +150,19 @@ def view(cur, scenario: str, day: date | None = None) -> dict:
         for p in players:
             day_rows.append(_leader(p, g, L, gp))
         head = _head(g, states)
-        for side in head["teams"]:  # each team's top 3
-            side["top"] = [{"id": p["id"], "name": p["name"], "team": p["team"], "fp": p["fp"], "owner": L["owner"].get(p["id"]),
-                            "best": bool(L["best_mode"]["player"] and best.get(p["id"], (None, None))[1] == g["game_id"])}
-                           for p in players if p["team"] == side["team"]][:GAME_TOP]
+        tscores = (scored.get(g["game_id"]) or {}).get("teams", {})
+        for side in head["teams"]:  # each team's top 3: its players and the NBA team itself (commissioner, 2026-12-14)
+            t = side["team"]
+            cand = [{"id": p["id"], "name": p["name"], "team": p["team"], "fp": p["fp"], "owner": L["owner"].get(p["id"]),
+                     "best": bool(L["best_mode"]["player"] and best.get(p["id"], (None, None))[1] == g["game_id"])}
+                    for p in players if p["team"] == t]
+            tv = tscores.get(t)
+            v = tv and (tv["fp"] if tv["fp"] is not None else tv["pace"])
+            if v is not None and tv:  # live before the 4th quarter: only its pace (Matchup's rule), shown in italics
+                cand.append({"id": t, "name": t, "team": t, "kind": "nba_team", "fp": round(v, 1), "pace": tv["fp"] is None,
+                             "owner": L["owner"].get(t),
+                             "best": bool(L["best_mode"]["team"] and best.get(t, (None, None))[1] == g["game_id"])})
+            side["top"] = sorted(cand, key=lambda x: (-x["fp"], x["name"] or ""))[:GAME_TOP]
         out_games.append(head)
     day_rows.sort(key=lambda x: (-x["fp"], x["name"] or ""))
 

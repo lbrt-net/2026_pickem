@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import FantasyShell from "../../components/fantasy/FantasyShell";
 import { Owner, Pic, ScoreStrip } from "../../components/fantasy/GameBits";
+import { NbaTeamSquare } from "../../components/fantasy/RosterBits";
+import { NBA_TEAMS } from "../../components/fantasy/nbaTeams";
 import { EntityLink } from "../../components/fantasy/links";
 import { Seg } from "../../components/fantasy/ListControls";
 import { load, useCached } from "../../components/fantasy/cache";
@@ -42,12 +44,13 @@ function GameCard({ g, teamsById }) {
           <div key={t.team} className="ng-col">
             {[0, 1, 2].map(i => {
               const p = (t.top || [])[i];
+              const tm = p?.kind === "nba_team";  // the NBA team itself can be in its top 3 (2026-12-14)
               return p ? (
                 <div key={p.id} className="ng-row">
-                  <Pic id={p.id} team={p.team} w={30} h={22} />
-                  <EntityLink id={p.id} name={initialLast(p.name)} />
+                  {tm ? <span className="ng-tlogo"><NbaTeamSquare tricode={p.team} size={20} /></span> : <Pic id={p.id} team={p.team} w={30} h={22} />}
+                  <EntityLink id={p.id} name={tm ? NBA_TEAMS[p.team]?.nickname || p.team : initialLast(p.name)} />
                   <Owner team={teamsById[p.owner]} />
-                  <span className={`ng-fp${p.best && p.owner ? " best" : ""}`}>{f1(p.fp)}</span>
+                  <span className={`ng-fp${p.best && p.owner ? " best" : ""}`}>{p.pace ? <i>{f1(p.fp)}</i> : f1(p.fp)}</span>
                 </div>
               ) : <div key={`e${i}`} className="ng-row" />;
             })}

@@ -21,8 +21,11 @@ def test_day_shows_each_games_top_three_and_both_leader_lists(league):
     assert v["date"] == "2025-10-21" and v["week"]["week"] == 1 and [g["id"] for g in v["games"]] == ["g1"]
     g = v["games"][0]
     assert [t["team"] for t in g["teams"]] == ["BBB", "AAA"]  # away first
-    # each team's own top 3 (BBB: pb1, pb2; AAA: pa1), highest first
-    assert [{p["id"] for p in t["top"]} for t in g["teams"]] == [{"pb1", "pb2"}, {"pa1"}]
+    # each team's own top 3 — its players and the NBA team itself (2026-12-14) — highest first
+    assert [{p["id"] for p in t["top"]} for t in g["teams"]] == [{"pb1", "pb2", "BBB"}, {"pa1", "AAA"}]
+    box = {t["team"]: t["fp"] for t in games.game(cur, S, "g1")["teams"]}
+    tm = {p["id"]: p for t in g["teams"] for p in t["top"] if p.get("kind") == "nba_team"}
+    assert tm["AAA"]["fp"] == round(box["AAA"], 1) and tm["BBB"]["fp"] == round(box["BBB"], 1) and not tm["AAA"]["pace"]
     assert all([p["fp"] for p in t["top"]] == sorted((p["fp"] for p in t["top"]), reverse=True) for t in g["teams"])
     by = {p["id"]: p for t in g["teams"] for p in t["top"]}
     assert by["pa1"]["fp"] == _fp(cur, "pa1", "g1") and by["pa1"]["owner"] == A and by["pa1"]["best"]
