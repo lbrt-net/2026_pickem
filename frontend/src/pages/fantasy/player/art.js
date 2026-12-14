@@ -354,7 +354,7 @@ const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd",
 const pc = n => `<span class="pc">${n}<sup>${ord(n).slice(-2)}</sup></span>`;
 // Before games: a violin of his expected games (gray) with the simulated weekly bests (team colors) over it, on the
 // cloud's axis — the projection's shape instead of dots.
-function projViolin(w, h, acc) {
+function projViolin(w, h, acc, top = 14) {
   const L = 8, R = 8, B = 18, dist = M2.dist || [], sim = M2.sim || [];
   const hi = Math.max(70, Math.ceil(Math.max(0, ...dist, ...sim) / 10) * 10), X = v => L + v / hi * (w - L - R), mid = (h - B) / 2 + 2;
   const kde = (vals, bw) => { const xs = []; for (let v = 0; v <= hi; v += hi / 140) xs.push(v);
@@ -366,20 +366,20 @@ function projViolin(w, h, acc) {
   s += `<line x1="${L}" x2="${w - R}" y1="${h - B}" y2="${h - B}" stroke="rgba(255,255,255,.25)"/>`;
   for (let v = 0; v <= hi; v += hi > 80 ? 20 : 10) s += `<text x="${X(v)}" y="${h - 4}" text-anchor="middle" style="opacity:.75">${v}</text>`;
   s += `<text x="${(L + w - R) / 2}" y="${h + 12}" text-anchor="middle" style="font:700 11px Barlow;letter-spacing:.14em;fill:${acc}">FANTASY POINTS PER GAME</text>`;
-  s += shape(dist, mid - 14, "#5f636b", "#8b9099", .55);
-  s += shape(sim, (mid - 14) * .8, mix(S1, "#ffffff", .3), mix(P1, "#ffffff", .15), .6);
+  s += shape(dist, mid - top, "#5f636b", "#8b9099", .55);
+  s += shape(sim, (mid - top) * .8, mix(S1, "#ffffff", .3), mix(P1, "#ffffff", .15), .6);
   if (M2.max != null) s += `<line x1="${X(M2.max)}" x2="${X(M2.max)}" y1="${mid - (mid - 10)}" y2="${mid + (mid - 10)}" stroke="${acc}" stroke-width="2"/>`;
   return s + `</svg>`;
 }
-function ridge(w, h, acc) {
-  if (M2 && M2.proj) return projViolin(w, h, acc);
+function ridge(w, h, acc, top) {
+  if (M2 && M2.proj) return projViolin(w, h, acc, top);
   // SHAP beeswarm: narrow x bins, dots overlap, each bin stacked symmetrically -> one smooth dense blob
   const L = 8, R = 8, B = 18, lo = 0, hi = Math.max(70, Math.ceil(Math.max(0, ...GAMES2.map(g => g[0])) / 10) * 10), X = v => L + (v - lo) / (hi - lo) * (w - L - R), mid = (h - B) / 2 + 2, r = 3.6;
   // loose cloud: each dot jiggled a little left/right and spread up/down by how crowded its neighborhood is
   let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const all = GAMES2.map(g => g[0]), dots = [], minGap = r * 2 + 1;
   for (const [v, isBest] of [...GAMES2].sort((a, b) => a[0] - b[0])) {
-    const near = all.filter(u => Math.abs(u - v) < 4).length, spread = Math.min(mid - 16, 3 + near * 3.2);
+    const near = all.filter(u => Math.abs(u - v) < 4).length, spread = Math.min(mid - (top ?? 16), 3 + near * 3.2);
     let best = null;
     for (let tries = 0; tries < 40; tries++) {
       const x = X(v) + (rnd() * 2 - 1) * 3, y = mid + (rnd() * 2 - 1) * spread;
@@ -526,13 +526,14 @@ function withData(d, fn) {
 }
 
 // The stats panel's pieces (MAX + AVG / FLOOR / CEILING with percentile bars, the season cloud) and the wheel.
-export function popupStats(d) {
+// phone: the cloud drawn shorter (72 tall, 6 on top instead of 16) so the pop-up fits a phone screen (2026-12-14)
+export function popupStats(d, phone = false) {
   return withData(d, () => {
     const acc = "#e6cf98", P = M2.pct || {};
     return `<div class="pc-ppg-stats" style="--acc:${acc}"><div class="m2${M2 && M2.proj ? " proj" : ""}"><div class="topband">
         <div class="duo">${duo("max", "Max", num(M2.max), P.max)}${duo("avg", "Avg", num(M2.avg), P.avg)}</div>
         </div>
-        <div class="chart"><div class="sl">${M2 && M2.proj ? "Projected games · weekly bests" : "Season performance"}</div>${ridge(410, 104, acc)}</div></div>
+        <div class="chart"><div class="sl">${M2 && M2.proj ? "Projected games · weekly bests" : "Season performance"}</div>${phone ? ridge(410, 72, acc, 6) : ridge(410, 104, acc)}</div></div>
       <div class="pc-ppg-dial">${dial(d.player.tier === "mvp" ? "#e8bd5c" : mix(P1, "#ffffff", .25), d.player.kind === "team" ? (d.wheel || []) : WHEEL4, "team", 0)}</div></div>`;
   });
 }

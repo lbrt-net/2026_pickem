@@ -436,7 +436,9 @@ export default function PlayerCardHost({ initialId = null }) {
   }, []);
   // built once per player payload, not on every render (the frame and stats are heavy; 2026-10-17)
   const borderStyle = useMemo(() => (page ? styleObj(popupBorder(page)) : undefined), [page]);
-  const statsHtml = useMemo(() => (page ? { __html: popupStats(page) } : null), [page]);
+  // phone width read when the card draws (first paint = final layout): a shorter season cloud on phones
+  const phone = typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
+  const statsHtml = useMemo(() => (page ? { __html: popupStats(page, phone) } : null), [page, phone]);
   useEffect(() => { if (page) loadFont(ART_FONTS); }, [page]);  // the card art's faces, only once a card opens
   if (!id) return null;
 

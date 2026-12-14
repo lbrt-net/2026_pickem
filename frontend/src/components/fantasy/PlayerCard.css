@@ -146,3 +146,24 @@
 }
 .pc-gbw-grid > div + div { --gbw-gap: 7px; } /* playoff rounds: room for QF / SF under one column each */
 @media (max-width: 760px) { .pc-gbw-grid > div + div { --gbw-gap: 6px; } }
+
+/* Phone, tighter all the way down (2026-12-14, commissioner): photo → games gap, the games grid's count, the season
+   cloud (drawn shorter in art.js; here at its own height), projected / actual rows, the week strip, the injury lines */
+@media (max-width: 760px) {
+  .pc-head { gap: 6px 12px; padding: 10px 14px 0; }
+  .pc-gbw { padding-bottom: 8px; }
+  .pc-gbw-n { gap: 0; }  /* keeps its 16 px bottom: the WK label row sits there */
+  .pc-gbw-n b { font-size: 20px; }
+  .pc-gbw-n small { font-size: 11px; }
+  .ppg.pc-ppg .pc-ppg-stats { padding: 8px 14px 4px; }
+  .ppg.pc-ppg .m2 .sl { font-size: 12px; margin-bottom: 0; }
+  .ppg.pc-ppg .m2 .chart svg { height: auto; }
+  .pc-mini { padding: 4px 14px; }
+  .pc-mini table { line-height: 1.2; }
+  .pc-mini th { padding-bottom: 1px; }
+  .pc-mini td { padding-top: 1px; padding-bottom: 1px; }
+  .pc-wk { padding: 5px 4px 6px; }
+  .pc-wk b { margin-top: 2px; font-size: 22px; }
+  .pc-wk-p { margin-top: 1px; }
+  .pc-inj { grid-template-columns: auto 1fr; gap: 2px 12px; padding: 6px 14px; font-size: 13px; line-height: 1.3; }
+}
