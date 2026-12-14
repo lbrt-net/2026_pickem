@@ -94,8 +94,17 @@
 @media (max-width: 760px) {
   .ppg.pc-ppg .pc-ppg-stats { grid-template-columns: minmax(0, 1fr); padding: 10px 14px 8px; }
   .ppg.pc-ppg .pc-ppg-dial { display: none; }
-  .ppg.pc-ppg .m2 .duo-s b { font-size: 44px; }
-  .ppg.pc-ppg .m2 .duo-s.avg b { font-size: 34px; }
+  /* MAX / AVG crunched to one line each (2026-12-14): label, number and percentile side by side, thin bar under */
+  .ppg.pc-ppg .m2 { gap: 4px; }
+  .ppg.pc-ppg .m2 .topband { padding-bottom: 8px; }
+  .ppg.pc-ppg .m2 .duo { gap: 20px; }
+  .ppg.pc-ppg .m2 .duo-s { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 8px; }
+  .ppg.pc-ppg .m2 .duo-s .l { font-size: 13px; letter-spacing: .14em; }
+  .ppg.pc-ppg .m2 .duo-s .v { margin-top: 0; gap: 5px; }
+  .ppg.pc-ppg .m2 .duo-s b { font-size: 30px; text-shadow: 2px 2px 0 rgba(0, 0, 0, .35); }
+  .ppg.pc-ppg .m2 .duo-s.avg b { font-size: 26px; }
+  .ppg.pc-ppg .m2 .duo-s .pc { font-size: 15px; }
+  .ppg.pc-ppg .m2 .duo-s .bar { grid-column: 1 / -1; margin-top: 6px; }
   .pc-sched .pc-wk { flex-basis: calc(100% / 4); }
 }
 
