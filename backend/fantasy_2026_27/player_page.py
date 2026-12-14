@@ -180,14 +180,16 @@ def _team_games(cur, season: str, team: str) -> list[dict]:
 
 
 def _box_rows(cur, player_id: str, season: str) -> dict:
-    """game_id → his box score row (including DNP rows with a reason)."""
-    cur.execute("SELECT game_id, team, minutes, dnp_reason FROM nba_player_games WHERE player_id = %s AND season = %s",
+    """game_id → his box score row (including DNP rows with a reason), with the game's date and type."""
+    cur.execute("""SELECT pg.game_id, pg.team, pg.minutes, pg.dnp_reason, g.game_date, g.game_type
+                   FROM nba_player_games pg JOIN nba_games g ON g.game_id = pg.game_id
+                   WHERE pg.player_id = %s AND pg.season = %s ORDER BY g.game_date, g.tipoff_utc NULLS LAST, pg.game_id""",
                 (player_id, season))
     return {r["game_id"]: r for r in cur.fetchall()}
 
 
 def _stints(games: list[dict]) -> list[tuple]:
-    """[(team, first date, last date)] in order, from the games he played."""
+    """[(team, first date, last date)] in order, from the box scores he's listed in (played or not: truth.sync)."""
     out = []
     for g in games:
         if out and out[-1][0] == g["team"]:
@@ -201,12 +203,13 @@ def season_log(cur, player_id: str, season: str, pg: dict, weeks: list[dict]) ->
     """Every game of his team's that season (the team of each stint); played rows carry the line, missed rows the
     reason. Before his first game / after his last, the first / last stint's team."""
     played = {g["game_id"]: g for g in pg["games"]}
-    games = pg["games"]
     best = pg["summ"]["best_ids"]
-    stints = _stints(games)
+    box = _box_rows(cur, player_id, season)
+    # a box score listing him for a team puts him on it, minutes or not (2026-12-13, commissioner)
+    stints = _stints([{"team": b["team"], "date": b["game_date"].isoformat()} for b in box.values()
+                      if b["team"] and b["game_type"] == "regular"])
     if not stints:
         return []
-    box = _box_rows(cur, player_id, season)
     rows = []
     for i, (team, first, last) in enumerate(stints):
         lo = first if i else "0000"

@@ -5,8 +5,9 @@ shows) and fantasy_players (read by rosters, seating, lineups, the transaction l
 match the first, and is run everywhere either can change: app startup, after any pool load / rebuild, every night, and by the live pull
 the moment a box score shows a player on a new team (traded_in).
 
-NBA team: a player traded for real moves to the team of his latest regular-season game this season (the pool keeps
-his preseason team otherwise). Position never comes from box scores once the pool exists — the role-based pool
+NBA team: a player traded for real moves to the team of his latest regular-season box score this season, played or
+not (2026-12-13, commissioner: he's on his new team as soon as a box score lists him for it, inactive two-way
+listings included); the pool keeps his preseason team otherwise. Position never comes from box scores once the pool exists — the role-based pool
 position is the league's (vote, 2026-10-17).
 """
 import logging
@@ -26,8 +27,8 @@ def sync(cur) -> dict:
         WITH latest AS (
             SELECT DISTINCT ON (g.player_id) g.player_id, g.team
             FROM nba_player_games g JOIN nba_games n ON n.game_id = g.game_id
-            WHERE g.season = %s AND n.game_type = 'regular' AND g.minutes > 0 AND g.team IS NOT NULL
-            ORDER BY g.player_id, n.game_date DESC, g.game_id DESC
+            WHERE g.season = %s AND n.game_type = 'regular' AND g.team IS NOT NULL
+            ORDER BY g.player_id, n.game_date DESC, n.tipoff_utc DESC NULLS LAST, g.game_id DESC
         )
         UPDATE fantasy_pool fp SET nba_team = l.team
         FROM latest l WHERE fp.season = %s AND fp.player_id = l.player_id AND fp.nba_team IS DISTINCT FROM l.team
@@ -57,7 +58,7 @@ def traded_in(cur, game_ids: list[str]) -> bool:
     cur.execute("""
         SELECT 1 FROM nba_player_games g JOIN nba_games n ON n.game_id = g.game_id
         JOIN fantasy_pool fp ON fp.player_id = g.player_id AND fp.season = (SELECT max(season) FROM fantasy_pool)
-        WHERE g.game_id = ANY(%s::text[]) AND g.season = fp.season AND n.game_type = 'regular' AND g.minutes > 0
+        WHERE g.game_id = ANY(%s::text[]) AND g.season = fp.season AND n.game_type = 'regular'
           AND g.team IS NOT NULL AND fp.nba_team IS DISTINCT FROM g.team
         LIMIT 1
     """, (list(game_ids),))

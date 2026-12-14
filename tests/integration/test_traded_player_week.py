@@ -47,3 +47,24 @@ def test_untraded_players_keep_their_teams_games(league):
     league.commit()
     pb1 = next(e for e in lineup.week_view(cur, S, A, 1)["entries"] if e["id"] == "pb1")
     assert [(g["date"], g["team"]) for g in pb1["games"]] == [("2025-10-21", "BBB"), ("2025-10-22", "BBB")]
+
+
+def test_listed_for_a_new_team_without_playing_moves_him(league):
+    """2026-12-13, commissioner: he's on his new team as soon as a box score lists him for it (Mann listed for NOP,
+    0 minutes; two-way players listed inactive) — no minutes needed."""
+    cur = league.cur
+    cur.execute("""INSERT INTO nba_games (game_id, season, game_type, game_date, status, home_team, away_team, home_score, away_score)
+                   VALUES ('g4', '2025-26', 'regular', %s, 'final', 'CCC', 'BBB', 101, 99)""", (date(2025, 10, 25),))
+    cur.execute("""INSERT INTO nba_player_games (game_id, player_id, season, player_name, team, starter, minutes, pts, dnp_reason)
+                   VALUES ('g4', 'pb1', '2025-26', 'pb1', 'CCC', FALSE, 0, 0, 'INACTIVE_GLEAGUE_TWOWAY')""")
+    cur.execute("""INSERT INTO fantasy_pool (season, player_id, name, nba_team, position, source)
+                   VALUES ('2025-26', 'pb1', 'Beta One', 'BBB', 'C', 'manual')""")
+    cur.execute("UPDATE fantasy_leagues SET sim_date = %s WHERE scenario = %s", (date(2025, 10, 26), S))
+    league.commit()
+    assert truth.traded_in(cur, ["g4"])
+    pb1 = next(e for e in lineup.week_view(cur, S, A, 1)["entries"] if e["id"] == "pb1")
+    assert [(g["date"], g["team"]) for g in pb1["games"]] == [("2025-10-21", "BBB"), ("2025-10-22", "BBB"), ("2025-10-25", "CCC")]
+    assert truth.sync(cur)["teams"] == 1
+    league.commit()
+    cur.execute("SELECT nba_team FROM fantasy_players WHERE id = 'pb1'")
+    assert cur.fetchone()["nba_team"] == "CCC"

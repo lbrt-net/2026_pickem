@@ -195,8 +195,8 @@ def _his_games(e: dict, games: dict, stints: dict) -> list[tuple[dict, str]]:
 
     A traded player plays each date for the team he was with then (2026-12-13: Porter Jr. went BKN → NOP mid-week; his
     NOP game was missing and its live points uncounted while his NBA team still read BKN). A stint runs from his first
-    game for a team to his first game for the next; before his first game, the first stint's team; after his last
-    game, his NBA team (the pool's, DATA.md) — the pop-up's game log rule (player_page.season_log). NBA teams, and
+    game for a team to his first game for the next (a game = any box score he's listed in, played or not); before his
+    first, the first stint's team; after his last, his NBA team (the pool's, DATA.md) — the pop-up's game log rule (player_page.season_log). NBA teams, and
     players with no games yet this season: the team's own schedule."""
     own = e["nba_team"]
     st = stints.get(e["id"]) if e["kind"] == "player" else None
@@ -883,7 +883,7 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
         roster = live
     is_current = bool(current and current["week"] == week["week"])
     pids = [e["id"] for e in roster if e["kind"] == "player"]
-    played_for = {}  # player id -> [(date, game id, team)] his games this season (minutes > 0): his stints (_his_games)
+    played_for = {}  # player id -> [(date, game id, team)] every box score he's in this season, played or not: his stints
     box = {}  # (player_id, game_id) -> points
     box_rows = {}  # (player_id, game_id) -> the box score row
     scores = {}  # player id / tricode -> game scores (this season, + last season when thin)
@@ -917,9 +917,9 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
         """, (season, today, pids))
         sums = {}
         for r in cur.fetchall():
+            if r["team"]:  # listed for a team = on it, minutes or not (truth.sync)
+                played_for.setdefault(r["player_id"], []).append((r["game_date"], r["game_id"], r["team"]))
             if r["minutes"] > 0:
-                if r["team"]:
-                    played_for.setdefault(r["player_id"], []).append((r["game_date"], r["game_id"], r["team"]))
                 p = player_points(r, rules)
                 box[(r["player_id"], r["game_id"])] = p
                 box_rows[(r["player_id"], r["game_id"])] = r

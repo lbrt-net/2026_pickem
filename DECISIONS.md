@@ -170,6 +170,9 @@ the other IR players were already right (preseason → 1–4; Duren, Missi after
 fix: `POST /fantasy/2026_27/admin/ir/{player}/through/{week}`. After his IR weeks, a player still on IR when his week locks is locked there for that week like any spot (lock record; no move for that week). *Checks: tests/integration/test_ir.py.* **Trades: maybe.** *IR count and Service Time: `test_ir.py::test_ir_after_this_weeks_lock_is_the_next_4_weeks`, `::test_service_time_shows_ir_weeks_right_away`, `::test_after_ir_ends_staying_on_ir_locks_like_any_spot`.*
 
 **2026-10-09 · Players traded mid-season showing their old NBA team until they play for the new one is fine.**
+**2026-12-13 · Replaced:** he's on his new team as soon as a box score lists him for it, minutes or not (inactive and
+two-way listings count) — commissioner, after Mann sat on BKN while listed for NOP. *Checks:*
+`test_traded_player_week.py::test_listed_for_a_new_team_without_playing_moves_him`.
 
 **2026-10-11 · Devices (Account page): every login is listed and can be logged out.** The device name comes from the page itself (an iPhone or iPad in desktop mode claims to be a Mac, and Firefox / Chrome on iOS claim to be Safari). Each login is a server-side record (device from the browser, Discord or phone code, when, last active); the cookie points at it, so "Log out" on a device ends it on that device's next request (checked at most a minute late). "Log out everywhere else" keeps this one. Logins from before 2026-10-11 aren't listed but still expire on their own date. *Checks: tests/integration/test_devices.py.*
 
@@ -550,9 +553,9 @@ rosters; the draft from its permanent record; team identity from `fantasy_teams`
 **2026-12-13 · A traded player moves the moment he plays for his new team, and his week keeps both teams' games.**
 Porter Jr. (BKN → NOP) played his first NOP game live while every page still had him on BKN until the 4 AM nightly:
 no game today, his live points uncounted (Murphy, Poole, Mann, three others the same day). Now the live pull runs
-`truth.sync` as soon as a box score shows a player on a team other than his pool team (`truth.traded_in`), and the
-week view gives a player each date's game for the team he was with then — his first game for a team to his first for
-the next, his NBA team after his last game (the pop-up's game log rule). *Checks:*
+`truth.sync` as soon as a box score lists a player for a team other than his pool team, played or not
+(`truth.traded_in`), and the week view gives a player each date's game for the team he was with then — his first box
+score for a team to his first for the next, his NBA team after his last (the pop-up's game log rule). *Checks:*
 `tests/integration/test_traded_player_week.py`.
 
 ## Positions
