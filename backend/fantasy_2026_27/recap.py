@@ -215,7 +215,7 @@ IMP_AREA = 0.05  # Improbable win: the winner's Mon–Sat days under 50% must ad
 
 def weekly(cur, scenario: str, week_no: int, preview: bool = False, explain: bool = False) -> dict | None:
     """One finished regular week's report: results, players of the week, free agents, versus projection, the
-    optional awards (each only when it qualifies) and the standings with games behind over the last 8 weeks.
+    optional awards (each only when it qualifies) and the standings with games behind over the last 5 weeks.
     preview=True (commissioner, never saved): a week still in progress, as if it ended now."""
     lg = engine.league(cur, scenario)
     season, today = lg["season"], engine.as_of(lg)
@@ -527,7 +527,7 @@ def weekly(cur, scenario: str, week_no: int, preview: bool = False, explain: boo
                       "started": started})
     if picks:
         awards["pickups"] = sorted(picks, key=lambda x: (not x["started"], -x["gain"]))[:3]  # started first, then the gain
-    # standings after this week, and games behind each of the last 8 weeks
+    # standings after this week, and games behind each of the last 5 weeks (2026-12-13)
     rec = {t: {"w": 0, "l": 0, "t": 0, "pf": 0.0, "pa": 0.0} for t in teams}
     hist = []
     for x in res["weeks"]:
@@ -548,7 +548,7 @@ def weekly(cur, scenario: str, week_no: int, preview: bool = False, explain: boo
                  for t, r in sorted(rec.items(), key=lambda kv: hist[-1]["rank"][kv[0]])]
     return {"week": week_no, "label": w["label"], "start": w["start"].isoformat(), "end": w["end"].isoformat(), "teams": teams,
             "scores": score, "best": order[0], "worst": order[-1], "biggest": margins[0] if margins else None, "closest": margins[-1] if margins else None, "faces": faces,
-            "players": potw, "free_agents": fa, "free_agents_no_clutch": fa_nc, "versus": versus, "awards": awards, "standings": standings, "gb": hist[-8:],
+            "players": potw, "free_agents": fa, "free_agents_no_clutch": fa_nc, "versus": versus, "awards": awards, "standings": standings, "gb": hist[-5:],
             "labels": {c["id"]: c["label"] for side in ("player", "team") for c in rules[side]["components"]},
             **({"pickups_considered": considered} if explain else {})}
 

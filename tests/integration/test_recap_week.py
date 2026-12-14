@@ -18,7 +18,7 @@ def test_week_report_after_the_week_ends(league):
     nc = r["free_agents_no_clutch"]                                # same list, games scored without the clutch bonus
     assert all(f["id"] not in owned and "clutch_pts" not in f["bd"] for f in nc)
     assert all(round(sum(f["bd"].values()), 1) == f["score"] for f in nc if f["kind"] == "player")
-    assert len(r["standings"]) == len(r["teams"]) and r["gb"][-1]["week"] == 1
+    assert len(r["standings"]) == len(r["teams"]) and r["gb"][-1]["week"] == 1 and len(r["gb"]) <= 5
     assert "improbable" not in r["awards"] and "pickups" not in r["awards"]   # nothing qualified: no card
     assert recap.week_recap(cur, S, 1) == recap.week_recap(cur, S, 1)        # frozen once built
     assert [w["week"] for w in recap.recap(cur, S)["weeks"]] == [1]

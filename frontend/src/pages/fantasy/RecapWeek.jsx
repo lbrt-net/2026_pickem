@@ -227,11 +227,14 @@ function Awards({ a, teams }) {
   return <section className="rw-sec"><h2>Awards</h2><div className="rw-aw-grid">{cards.map((el, i) => <div key={i} className="rw-aw">{el}</div>)}</div></section>;
 }
 
-// Games behind as a graph (2026-10-25): every team starts level at Start and its line runs week by week to where it
-// stands now, ending at its icon + acronym; teams level on games behind fan out so every line and icon shows.
+// Games behind as a graph (2026-10-25): each team's line runs week by week to where it stands now, ending at its icon +
+// acronym; teams level on games behind fan out so every line and icon shows. The last 5 weeks only (commissioner,
+// 2026-12-13: nine labels collided by week 8); Start (everyone level) shows while it's within them.
+const GB_WEEKS = 5;
 function GbChart({ gb: weeks, teams, standings }) {
   const ids = Object.keys(teams);
-  const gb = [{ week: 0, gb: Object.fromEntries(ids.map(t => [t, 0])) }, ...weeks];
+  const gb = [{ week: 0, gb: Object.fromEntries(ids.map(t => [t, 0])) }, ...weeks].slice(-GB_WEEKS);
+  const fromStart = gb[0].week === 0;
   const W = 600, H = 900, pl = 78, pr = 140, pt = 24, pb = 54, n = gb.length;
   const xs = gb.map((_, i) => pl + i * (W - pl - pr) / (n - 1));
   const top = Math.max(1, Math.ceil(Math.max(...gb.flatMap(w => ids.map(t => w.gb[t] ?? 0)))));
@@ -243,7 +246,7 @@ function GbChart({ gb: weeks, teams, standings }) {
     const groups = {};
     [...ids].sort((a, b) => (rank[a] ?? 99) - (rank[b] ?? 99)).forEach(t => (groups[w.gb[t] ?? 0] ||= []).push(t));
     Object.values(groups).forEach(g => {
-      const span = k === 0 ? 0 : k === n - 1 ? Math.min(unit * 0.78, 34 * (g.length - 1)) : Math.min(unit * 0.5, 12 * (g.length - 1));
+      const span = k === 0 && fromStart ? 0 : k === n - 1 ? Math.min(unit * 0.78, 34 * (g.length - 1)) : Math.min(unit * 0.5, 12 * (g.length - 1));
       g.forEach((t, j) => { off[`${t}|${k}`] = g.length > 1 ? (j / (g.length - 1) - 0.5) * span : 0; });
     });
   });
@@ -262,10 +265,10 @@ function GbChart({ gb: weeks, teams, standings }) {
         const d = `M${p[0][0]},${p[0][1]}` + p.slice(1).map((q, i) => { const m = (p[i][0] + q[0]) / 2; return ` C${m},${p[i][1]} ${m},${q[1]} ${q[0]},${q[1]}`; }).join("");
         return (
           <g key={t}><path d={d} fill="none" stroke={teams[t].color} strokeWidth="3" strokeLinecap="round" opacity=".9" />
-            {p.slice(1, -1).map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r="4" fill={teams[t].color} />)}</g>
+            {p.slice(fromStart ? 1 : 0, -1).map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r="4" fill={teams[t].color} />)}</g>
         );
       })}
-      <circle cx={xs[0]} cy={ys(0)} r="7" fill="var(--text)" />
+      {fromStart && <circle cx={xs[0]} cy={ys(0)} r="7" fill="var(--text)" />}
       {order.map(t => {
         const [x, y] = pt_(t, n - 1), tm = teams[t], i = ids.indexOf(t);
         return (
