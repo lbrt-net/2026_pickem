@@ -9,7 +9,7 @@ Cleared 2026-10-11: Draft (before / room / complete), Recap (Draft Grades, Draft
 League settings (re-cleared), Join (re-cleared), and after the row-font pass: Matchup, Home, Standings, Recap, Playoffs; Roster. Not cleared: Players, Rules (prize pool re-check), Roster drag + Drop button (built after the clear), Roster Pickups card (2026-11-08).
 
 ## Players page + pop-up refresh (2026-10-14)
-- [ ] Players: no count line; tabs = the view, recessed switches = filters; team-color row edge; pages instead of Show more; LED week badge (in season)
+- [ ] Players: no count line; tabs = the view, recessed switches = filters; team-color row edge; pages instead of Show more; LED week badge (in season); 2026-12-14: Actual windows Season / Last 2 / 4 / 6 weeks, columns MAX AVG GP TOTAL in every view, Points / Schedule switch keeps the view and sort
 - [ ] Player pop-up (one screen, never scrolls): tier frame border; the player header's stats panel (MAX / AVG / FLOOR / CEILING, season cloud) and wheel — this season only, blank until games; week strip at the bottom (2026-12-13: every week, played = MAX + each game, to come = games + projection; scrolls sideways by swipe / drag / wheel / arrow keys / ‹ ›); games by fantasy week in the header (2026-11-30: one column per schedule week, 5 games tall, played / missed / to come). Tabs + tables only for NBA teams now
 
 ## NBA Games — `/fantasy/2026_27/games` (built 2026-12-13)

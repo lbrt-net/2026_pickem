@@ -118,11 +118,11 @@ def _board(cur, scenario: str, view: str) -> dict:
 
 
 def actual(cur, scenario: str, window: str, with_weeks: bool = False) -> dict:
-    """This league season's real numbers so far (GET /players/actual), for one window: season, d14 / d28 (the last
-    14 / 28 days up to the league's date) or w6 (the last 6 fantasy weeks that have begun). Per entity: MAX = average
-    weekly score over the weeks he played in the window, AVG = FP per game, GP, TOTAL = weekly scores added up,
-    weeks = {week no: score} (w6 only). Rank by MAX. NBA teams included, scored by the league's TEAM rules."""
-    from datetime import timedelta
+    """This league season's real numbers so far (GET /players/actual), for one window: season, or w2 / w4 / w6 (the
+    last 2 / 4 / 6 fantasy weeks that have begun; commissioner 2026-12-14: weeks, not 14 / 28 days, and no per-week
+    columns). Per entity: MAX = average weekly score over the weeks he played in the window, AVG = FP per game, GP,
+    TOTAL = weekly scores added up, weeks = {week no: score} (with_weeks only). Rank by MAX. NBA teams included, scored
+    by the league's TEAM rules."""
     from .engine import as_of, league, weeks_for_league
     from .logic import player_points, team_game_points
     from .scoring import league_rules, team_extras, week_score
@@ -134,12 +134,10 @@ def actual(cur, scenario: str, window: str, with_weeks: bool = False) -> dict:
     begun = [w for w in weeks if w["start"] <= today]
     if window == "season":
         start = begun[0]["start"] if begun else today
-    elif window in ("d14", "d28"):
-        start = today - timedelta(days=(14 if window == "d14" else 28) - 1)
-    elif window == "w6":
-        start = begun[-6:][0]["start"] if begun else today
+    elif window in ("w2", "w4", "w6"):
+        start = begun[-int(window[1:]):][0]["start"] if begun else today
     else:
-        raise ValueError("window must be season, d14, d28 or w6")
+        raise ValueError("window must be season, w2, w4 or w6")
     rules = league_rules(cur, scenario)
     per = {}  # entity id -> {week no: [points]}
     cur.execute("""
@@ -176,9 +174,9 @@ def actual(cur, scenario: str, window: str, with_weeks: bool = False) -> dict:
                      "total": _r(sum(scores.values())),
                      # his weekly scores' 25th / 90th percentile: the MAX low – MAX high bar, like every other tab
                      "max_low": _r(_pct(list(scores.values()), 0.25)), "max_high": _r(_pct(list(scores.values()), 0.9))}
-        if window == "w6" or with_weeks:
+        if with_weeks:
             rows[eid]["weeks"] = {str(n): _r(s) for n, s in scores.items()}
     for n, eid in enumerate(sorted(rows, key=lambda e: rows[e]["max"] or 0, reverse=True), 1):
         rows[eid]["rank"] = n
     return {"window": window, "season": season, "as_of": today.isoformat(), "start": start.isoformat(),
-            "weeks": [w["week"] for w in begun[-6:]] if window == "w6" else [], "players": rows}
+            "players": rows}

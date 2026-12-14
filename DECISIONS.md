@@ -65,6 +65,16 @@ under the pinned names. Points come from the stored box scores (the live pull wr
 the same rule as Matchup (`lineup.team_game_score`: before the 4th quarter only a pace, in italics). *Protected by:*
 tests/integration/test_games_page.py, tests/test_team_game_score.py.
 
+## Players page
+
+**2026-12-14 · Actual windows are fantasy weeks; Schedule is a switch, not a view (commissioner).** Actual's windows:
+Season / Last 2 weeks / Last 4 weeks / Last 6 weeks (whole Mon–Sun fantasy weeks, counted back from the week under
+way); no day windows, no per-week columns. Every view shows MAX, AVG, GP, TOTAL in that order (Projected: PROJ MAX,
+PROJ AVG, PROJ GP). A Points / Schedule switch picks the columns: Schedule shows a week's games (‹ › to change week)
+in place of the numbers while the view (Actual + window, Projected, a past season), the filters and the sort stay as
+they are, so the list keeps its order. Changing the window keeps the sort too. *Protected by:*
+tests/integration/test_bars.py (windows).
+
 ## League rules
 
 **2026-10-08 · Auction all-in is allowed.** A team can spend everything on one player. Once it can't afford the

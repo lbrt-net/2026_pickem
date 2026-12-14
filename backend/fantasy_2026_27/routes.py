@@ -1246,8 +1246,8 @@ def team_bars(request: Request, team_id: str, ids: str = "", view: str = "actual
 
 @router.get("/players/actual")
 def players_actual(request: Request, window: str = "season", scenario: Optional[str] = None):
-    """This season's real numbers for the Players page: window = season / d14 / d28 / w6 (board.actual).
-    players: {id: {max, avg, gp, total, rank, + weeks {week no: score} for w6}}."""
+    """This season's real numbers for the Players page: window = season / w2 / w4 / w6 (board.actual).
+    players: {id: {max, avg, gp, total, rank}}."""
     scenario = _scenario(request, scenario)
     return _db(lambda cur: board_mod.actual(cur, scenario, window))
 

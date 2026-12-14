@@ -24,13 +24,13 @@ import "./DraftRoom.css";
 import "./Players.css";
 
 // Players (design: "lbrt.net Design" canvas, Players row). Research + free agency in one list.
-// Views: Actual (this season so far: Season / Last 14 days / Last 28 days / Last 6 weeks), Projected (preseason),
+// Views: Actual (this season so far: Season / Last 2 / 4 / 6 fantasy weeks), Projected (preseason),
 // past seasons, Schedule (the next week that hasn't started). Add / Drop collect into Moves (a box floating at the bottom); review shows the roster after
 // the moves and the server says whether it's legal (POST /team/:id/checkout). No waiver wire: drops go straight back.
 
 const HISTORY = ["2025-26", "2024-25", "2023-24", "2022-23"];
 const label = s => `'${s.slice(-2)}`;
-const WINDOWS = [["season", "Season"], ["d14", "Last 14 days"], ["d28", "Last 28 days"], ["w6", "Last 6 weeks"]];
+const WINDOWS = [["season", "Season"], ["w2", "Last 2 weeks"], ["w4", "Last 4 weeks"], ["w6", "Last 6 weeks"]];
 const WHO = [["all", "All"], ["fa", "Free agents"], ["waivers", "Waivers"], ["rostered", "Rostered"]];
 // When a waiver player clears: the live league's moment (the viewer's clock, "Thu 3:00 AM"), or the replay's date.
 const clears = w => (w?.until ? `${new Date(w.until).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}`
@@ -211,6 +211,9 @@ export default function Players() {
   const [picked, setView] = useState(null);
   const view = picked ?? (results?.weeks?.length ? "actual" : "proj");
   const [win, setWin] = useState("season");
+  // Points / Schedule (2026-12-14): which columns show; the view, window, filters and sort stay as they are
+  const [cols, setCols] = useState("points");
+  const schedule = cols === "schedule";
   const [who, setWho] = useState("all");
   const [health, setHealth] = useState("all");
   const [played, setPlayed] = useState("some");  // half: more than half his NBA team's games in the numbers shown; some: 1+; any: incl. 0 GP
@@ -234,18 +237,17 @@ export default function Players() {
   const season = results?.season;
   const asOf = results?.as_of;
   const past = HISTORY.filter(s => season && s < season);
-  const views = [["actual", "Actual"], ["proj", "Projected"], ...past.map(s => [s, label(s)]), ["schedule", "Schedule"]];
+  const views = [["actual", "Actual"], ["proj", "Projected"], ...past.map(s => [s, label(s)])];
 
-  // Numbers for the view: /players/actual (Actual, and the Schedule view's order) or /players/board (Projected / past).
+  // Numbers for the view (they also order the Schedule columns): /players/actual (Actual) or /players/board (Projected / past).
   const numUrl = view === "actual" ? `${API}${API_BASE}/players/actual?window=${win}&scenario=${scenario}`
-    : view === "schedule" ? `${API}${API_BASE}/players/actual?window=season&scenario=${scenario}`
-      : `${API}${API_BASE}/players/board?view=${view}&scenario=${scenario}`;
+    : `${API}${API_BASE}/players/board?view=${view}&scenario=${scenario}`;
   const nums = useJson(numUrl);
 
   // Schedule: the league's weeks; default = /results' schedule_week (the week under way until every lineup has locked, then the next)
   // (its weeks run through the current one; the next is one past the last that has started), so /schedule and
   // /players/week-scores load alongside /weeks instead of after it; /weeks only clamps it at the season's end.
-  const weeks = useJson(view === "schedule" && season ? `${API}${API_BASE}/weeks?season=${season}&scenario=${scenario}` : null);
+  const weeks = useJson(schedule && season ? `${API}${API_BASE}/weeks?season=${season}&scenario=${scenario}` : null);
   const nextWeek = useMemo(() => {
     const rw = results?.weeks || [];
     // the server's pick (2026-11-23): the week under way until every team's lineup has locked, then the next week
@@ -255,9 +257,9 @@ export default function Players() {
     return (ws.find(w => asOf && w.start > asOf) || ws[ws.length - 1])?.week ?? null;
   }, [results, weeks, asOf]);
   const wk = weekNo ?? nextWeek;
-  const sched = useJson(view === "schedule" && season && wk ? `${API}${API_BASE}/schedule?season=${season}&week=${wk}&scenario=${scenario}` : null);
+  const sched = useJson(schedule && season && wk ? `${API}${API_BASE}/schedule?season=${season}&week=${wk}&scenario=${scenario}` : null);
   // each finished game's fantasy score (players), shown under the opponent — past weeks and this week so far
-  const wkScores = useJson(view === "schedule" && wk ? `${API}${API_BASE}/players/week-scores?week=${wk}&scenario=${scenario}` : null);
+  const wkScores = useJson(schedule && wk ? `${API}${API_BASE}/players/week-scores?week=${wk}&scenario=${scenario}` : null);
   const schedByTeam = useMemo(() => {
     const out = {};
     if (!sched?.week) return out;
@@ -348,9 +350,10 @@ export default function Players() {
   }, [entities, who, myTeam, health, injuries, played, pos, search, sort, v, schedByTeam]);
 
   const changeView = k => { setView(k); setSort({ key: "rk", dir: "asc" }); setPage(0); };
-  const proj = view === "proj", actual = view === "actual", schedule = view === "schedule";
-  const hist = !proj && !actual && !schedule;
-  const w6 = actual && win === "w6";
+  // Schedule's Games sort needs the schedule; back on Points it falls back to the default
+  const changeCols = k => { setCols(k); if (k === "points" && sort.key === "games") setSort({ key: "rk", dir: "asc" }); };
+  const proj = !schedule && view === "proj", actual = !schedule && view === "actual";
+  const hist = !schedule && !proj && view !== "actual";
   const pageRows = rows.slice(page * PAGE, (page + 1) * PAGE);
   const scale = Math.max(10, Math.ceil(Math.max(0, ...pageRows.map(e => v[e.id]?.max_high ?? 0)) / 10) * 10);
   const loading = players === undefined || nbaTeams === undefined;
@@ -374,12 +377,10 @@ export default function Players() {
       <SortTh k="rk" sort={sort} setSort={setSort} className="rk">Rk</SortTh><th className="hs" /><th className="who">Player</th>
       <th className="pl-own">Fantasy team</th>
       {(actual || hist) && <>
-        {hist && <SortTh k="total" sort={sort} setSort={setSort} className="num w-tot c-tot" title={TIPS.total}>Total</SortTh>}
         <SortTh k="max" sort={sort} setSort={setSort} className="num w-n" title={TIPS.max}>Max</SortTh>
         <SortTh k="avg" sort={sort} setSort={setSort} className="num w-n" title={TIPS.avg}>Avg</SortTh>
         <SortTh k="gp" sort={sort} setSort={setSort} className="num w-gp c-gp" title={TIPS.gp}>GP</SortTh>
-        {actual && !w6 && <SortTh k="total" sort={sort} setSort={setSort} className="num w-tot c-tot" title={TIPS.total}>Total</SortTh>}
-        {w6 && (nums?.weeks || []).map(n => <SortTh key={n} k={`w${n}`} sort={sort} setSort={setSort} className="num w-wk" title={`Week ${n} score`}>Wk {n}</SortTh>)}
+        <SortTh k="total" sort={sort} setSort={setSort} className="num w-tot c-tot" title={TIPS.total}>Total</SortTh>
         <th className="w-bar" title={TIPS.range}>Max<sub>low</sub> – Max<sub>high</sub></th>
       </>}
       {proj && <>
@@ -421,6 +422,7 @@ export default function Players() {
         {/* filters (2026-11-23 clean-up): one stack, one gap — position (+ week) and search; who; health, games played, window */}
         <div className="pl-filters">
           <div className="pl-tools">
+            <Seg options={[["points", "Points"], ["schedule", "Schedule"]]} value={cols} onChange={changeCols} />
             <Seg options={POS} value={pos} onChange={k => { setPos(k); setPage(0); }} />
             {schedule && wkInfo && (
               <span className="pl-wk">
@@ -437,7 +439,7 @@ export default function Players() {
           <div className="pl-tools pl-tools2">
             <Seg options={HEALTH_OPTS} value={health} onChange={k => { setHealth(k); setPage(0); }} />
             <Seg options={[["half", ">50% GP"], ["some", ">0% GP"], ["any", "Incl. 0 GP"]]} value={played} onChange={k => { setPlayed(k); setPage(0); }} />
-            {actual && <span className="pl-win"><Seg options={WINDOWS} value={win} onChange={k => { setWin(k); setSort({ key: "rk", dir: "asc" }); }} /></span>}
+            {view === "actual" && <span className="pl-win"><Seg options={WINDOWS} value={win} onChange={setWin} /></span>}
           </div>
         </div>
 
@@ -460,12 +462,10 @@ export default function Players() {
                       <Who e={e} inj={injuries[e.id]} own={e.team_id ? e.team_name : e.waivers ? `Waivers · ${clears(e.waivers)}` : "Free agent"} />
                       <td className="pl-own">{e.team_id ? <span className="pl-team">{owner && <TeamIcon team={owner} size={20} />}<TeamLink ownerId={owner?.owner_user_id || e.owner_user_id} name={e.team_name} style={{ color: "inherit", textDecoration: "none" }} /></span> : e.waivers ? <span className="pl-wv" title="On waivers: claim him; settled when his 2 days are up">Waivers<small>until {clears(e.waivers)}</small></span> : "Free agent"}</td>
                       {(actual || hist) && <>
-                        {hist && <td className="num c-tot">{f1(n?.total)}</td>}
                         <td className="num">{f1(n?.max)}</td>
                         <td className="num">{f1(n?.avg)}</td>
                         <td className="num c-gp">{n?.gp ?? ""}</td>
-                        {actual && !w6 && <td className="num c-tot">{n?.total == null ? "" : Math.round(n.total).toLocaleString()}</td>}
-                        {w6 && (nums?.weeks || []).map(w => <td key={w} className="num">{f1(n?.weeks?.[w])}</td>)}
+                        <td className="num c-tot">{actual ? (n?.total == null ? "" : Math.round(n.total).toLocaleString()) : f1(n?.total)}</td>
                         <td className="bar">{n?.max_low != null && <RangeBar low={n?.max_low} mid={n?.max} high={n?.max_high} avg={n?.avg} width={180} scale={scale} />}</td>
                       </>}
                       {proj && <>
