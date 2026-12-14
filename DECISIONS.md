@@ -40,16 +40,20 @@ name or game list too long for its cell shrinks its own type instead of wrapping
 
 ## NBA Games page
 
-**2026-12-13 · NBA Games: the real NBA games, day or week.** A page under Matchup in the sidebar (League: Home,
-Standings, Matchup, NBA Games; Recap moved down to Other, above Draft; Winnings above Rules). Day view: every game
-that day — score and clock (live games refresh every 30 seconds, like Matchup), then each team's NBA team (TM) row and
-every player who played, highest fantasy points first, with the owner's icon by owned names and OUT for an owned player
-who sat; for an owned player or NBA team, his best game of the fantasy week so far is underlined (the game that counts).
-A game not started lists the owned players on both teams. Beside it, Top scorers: the day's 15 best single games.
-Week view: the week's games by day (a day's heading opens that day), each with its top fantasy scorer, and Top scorers
-= the week's 25 best single games, one per player (his MAX). Phones: Games / Top scorers switch. Points come from the
-stored box scores (the live pull writes them during games); NBA teams use the same rule as Matchup
-(`lineup.team_game_score`: before the 4th quarter only a pace, in italics). *Protected by:*
+**2026-12-13 · NBA Games, version 1 (commissioner): one day at a time; each game shows its top 3; the leaders are
+Daily or Weekly.** A page under Matchup in the sidebar (League: Home, Standings, Matchup, NBA Games; Recap moved down
+to Other, above Draft; Winnings above Rules). The day's games, paged a day at a time (no week view, no page that grows
+without end): each game's score and clock (live games refresh every 30 seconds, like Matchup) over its top 3 fantasy
+scorers, always 3 rows so every card is the same size, and a "Box score" link to the game's own page. Pictures are the
+players' and NBA teams', not the fantasy teams'; an owner is shown as his fantasy team's icon and abbreviation. An
+owned player's best game of the fantasy week so far is underlined (the game that counts). Beside the games, the
+leaders (top 10): Daily = that day's best single games; Weekly = the fantasy week that day is in, one row per player at
+his best game (MAX). Paging to Dec 14 moves Daily to Dec 14 and Weekly to the next week. Each leader: who he did it
+against, the date, his owner, games played that week (GP), fantasy points; no stat line. A game's page = its fantasy
+box score: each team's NBA team (TM) row, then every player listed — FP (beside the owner, so it shows on phones), MIN,
+PTS, REB, AST, STL, BLK, TO — and DNPs with the reason. Phones: Games / Leaders switch; the box score scrolls sideways
+under the pinned names. Points come from the stored box scores (the live pull writes them during games); NBA teams use
+the same rule as Matchup (`lineup.team_game_score`: before the 4th quarter only a pace, in italics). *Protected by:*
 tests/integration/test_games_page.py, tests/test_team_game_score.py.
 
 ## League rules

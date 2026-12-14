@@ -40,15 +40,22 @@ Status: **real** = exists today · **planned** = will exist when that feature is
 | Team name in the league-wide list | Fantasy team | real — navigates | → pop-up |
 | Game cells (when built) | Game | planned | → game card pop-up |
 
-## NBA Games — `/games?day=` / `/games?week=` (2026-12-13)
+## NBA Games — `/games?day=&top=week` (2026-12-13, version 1)
 
 | Element | Type | Status | Notes |
 |---|---|---|---|
-| Player / NBA team name in a game card | Player / NBA team | pop-up (`EntityLink`) | — |
-| Player name in Top scorers, a week's top scorer per game | Player | pop-up (`EntityLink`) | — |
-| Day heading in the Week view | — | in-page | switches to that day |
-| Owner icon by a name | Fantasy team | not a link | — |
-| Day / week arrows, Today / This week | — | in-page | not a link |
+| Player name in a game card, in the leaders | Player | pop-up (`EntityLink`) | — |
+| Box score (under each game) | Game page | real link | `/games/:id` |
+| Owner icon + abbreviation | Fantasy team | not a link | — |
+| Day arrows, Today, Daily / Weekly | — | in-page | not a link |
+
+## A game's box score — `/games/:id` (2026-12-13)
+
+| Element | Type | Status | Notes |
+|---|---|---|---|
+| ‹ date (top) | NBA Games | real link | back to that day |
+| Player / Team name | Player / NBA team | pop-up (`EntityLink`) | — |
+| Owner icon + abbreviation | Fantasy team | not a link | — |
 
 ## Elsewhere (for later)
 

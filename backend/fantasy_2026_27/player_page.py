@@ -257,7 +257,10 @@ def _dnp_text(reason) -> str:
             break
     words = {"COACH": "Coach's decision", "INJURY": "Injury", "ILLNESS": "Illness", "GLEAGUE": "G League", "G_LEAGUE": "G League",
              "PERSONAL": "Personal reasons", "SUSPENDED": "Suspended", "SUSPENSION": "Suspended", "REST": "Rest",
-             "NOT_WITH_TEAM": "Not with team", "HEALTH_SAFETY": "Health and safety", "TRADE": "Trade pending"}
+             "NOT_WITH_TEAM": "Not with team", "HEALTH_SAFETY": "Health and safety", "TRADE": "Trade pending",
+             # 2026-12-13 (NBA Games box score read "Gleague twoway")
+             "GLEAGUE_TWOWAY": "Two-way (G League)", "GLEAGUE_ON_ASSIGNMENT": "G League assignment",
+             "LEAGUE_SUSPENSION": "Suspended"}
     return words.get(w, w.replace("_", " ").capitalize())
 
 

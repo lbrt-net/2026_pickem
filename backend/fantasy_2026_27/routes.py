@@ -1434,16 +1434,28 @@ def admin_refresh_pool(request: Request):
 
 
 @router.get("/games")
-def nba_games(request: Request, day: Optional[str] = None, week: Optional[int] = None, scenario: Optional[str] = None):
-    """NBA Games page (games.py): one day's NBA games (day=YYYY-MM-DD, default the league's today) or one fantasy
-    week's (week=N), with every player's fantasy points in each game (live as they stand), owners, week bests, and the
-    week's top single games."""
+def nba_games(request: Request, day: Optional[str] = None, scenario: Optional[str] = None):
+    """NBA Games page (games.py): one day's NBA games (day=YYYY-MM-DD, default the league's today), each with its top 3
+    fantasy scorers (live as they stand), and the leaders of that day and of its fantasy week."""
     scenario = _scenario(request, scenario)
     try:
         d = date.fromisoformat(day) if day else None
     except ValueError:
         raise HTTPException(status_code=400, detail="day must be YYYY-MM-DD")
-    return _db(lambda cur: games_mod.view(cur, scenario, d, week))
+    return _db(lambda cur: games_mod.view(cur, scenario, d))
+
+
+@router.get("/games/{game_id}")
+def nba_game(request: Request, game_id: str, scenario: Optional[str] = None):
+    """One NBA game's fantasy box score (games.game)."""
+    scenario = _scenario(request, scenario)
+
+    def run(cur):
+        try:
+            return games_mod.game(cur, scenario, game_id)
+        except LookupError:
+            raise HTTPException(status_code=404, detail="no such game")
+    return _db(run)
 
 
 @router.get("/schedule")
