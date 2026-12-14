@@ -20,6 +20,7 @@ from . import live
 from . import activity as activity_mod
 from . import player_page
 from . import bars as bars_mod
+from . import games as games_mod
 from backend.nba import scheduler as nba_scheduler
 from .settings import logo_url
 from .weeks import DEFAULT_SETTINGS, IR_LOCK_WEEKS, LOCK_MINUTES, league_settings, playoff_byes, season_weeks, slot_list, week_for
@@ -1430,6 +1431,19 @@ def admin_refresh_pool(request: Request):
     finally:
         conn.close()
     return result
+
+
+@router.get("/games")
+def nba_games(request: Request, day: Optional[str] = None, week: Optional[int] = None, scenario: Optional[str] = None):
+    """NBA Games page (games.py): one day's NBA games (day=YYYY-MM-DD, default the league's today) or one fantasy
+    week's (week=N), with every player's fantasy points in each game (live as they stand), owners, week bests, and the
+    week's top single games."""
+    scenario = _scenario(request, scenario)
+    try:
+        d = date.fromisoformat(day) if day else None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="day must be YYYY-MM-DD")
+    return _db(lambda cur: games_mod.view(cur, scenario, d, week))
 
 
 @router.get("/schedule")

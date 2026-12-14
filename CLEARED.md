@@ -12,6 +12,11 @@ League settings (re-cleared), Join (re-cleared), and after the row-font pass: Ma
 - [ ] Players: no count line; tabs = the view, recessed switches = filters; team-color row edge; pages instead of Show more; LED week badge (in season)
 - [ ] Player pop-up (one screen, never scrolls): tier frame border; the player header's stats panel (MAX / AVG / FLOOR / CEILING, season cloud) and wheel — this season only, blank until games; week strip at the bottom (2026-12-13: every week, played = MAX + each game, to come = games + projection; scrolls sideways by swipe / drag / wheel / arrow keys / ‹ ›); games by fantasy week in the header (2026-11-30: one column per schedule week, 5 games tall, played / missed / to come). Tabs + tables only for NBA teams now
 
+## NBA Games — `/fantasy/2026_27/games` (built 2026-12-13)
+- [ ] Day view: game cards (score / clock, TM row, every player's points, owner icons, owned week bests underlined, OUT), Top scorers (day)
+- [ ] Week view: games by day with each game's top scorer, Top scorers (week MAX); live refresh; phone Games / Top scorers switch
+- [ ] Sidebar order: NBA Games under Matchup; Recap above Draft; Winnings above Rules
+
 ## Player page — `/fantasy/2026_27/players/:id` (back 2026-10-14; from a name's new-tab link or the pop-up's "Player page →")
 - [ ] Header: card front (tier by career honors, team frame, All-NBA chrome) · stats panel · card back (wheel, trophy case)
 - [ ] Overview (seasons, last 10, next 10; Fantasy points / Box score)

@@ -72,6 +72,7 @@ results aren't built yet. Until then `data.js` projects: each team's weekly scor
 | Home | `/fantasy/2026_27` | teams, players | Real teams/players; matchup numbers projected |
 | Standings | `/standings` | teams | Projected records |
 | Matchup | `/matchup?week=&team=&view=` | teams | Projected |
+| NBA Games | `/games?day=` / `/games?week=` | games, teams | **Real** — each NBA game's fantasy points (live included), owners, week bests, top scorers (Games.jsx, 2026-12-13) |
 | Scoring | `/scoring` | scoring, scoring/preview | **Real** — rules, format explanation, calculator |
 | Players | `/players` | players, nba-teams | **Real** 2025-26 per-game stats |
 | Player page | `/players/:id` | players/{id}/page | **Real** — `player/PlayerPage.jsx` + `player/art.js` (approved design 2026-10-14); NBA teams: pop-up only |

@@ -36,6 +36,7 @@ const UsersPage = lazy(() => import("./pages/UsersPage"));
 const FantasyHome = lazy(() => import("./pages/fantasy/Home"));
 const FantasyStandings = lazy(() => import("./pages/fantasy/Standings"));
 const FantasyMatchup = lazy(() => import("./pages/fantasy/Matchup"));
+const FantasyGames = lazy(() => import("./pages/fantasy/Games"));
 const FantasyPlayers = lazy(() => import("./pages/fantasy/Players"));
 import AutoRefresh from "./components/AutoRefresh";
 const FantasyDraftRoom = lazy(() => import("./pages/fantasy/DraftRoom"));
@@ -140,6 +141,7 @@ export default function App() {
             <Route path={b} element={<FantasyHome />} />
             <Route path={`${b}/standings`} element={<FantasyStandings />} />
             <Route path={`${b}/matchup`} element={<FantasyMatchup />} />
+            <Route path={`${b}/games`} element={<FantasyGames />} />
             <Route path={`${b}/scoring`} element={<FantasyScoring />} />
             <Route path={`${b}/replay`} element={<FantasyReplay />} />
             <Route path={`${b}/league-settings`} element={<FantasyLeagueSettings />} />

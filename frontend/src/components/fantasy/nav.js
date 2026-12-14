@@ -14,7 +14,7 @@ const ALL_SECTIONS = [
         { label: "Playoffs", path: "/playoffs", halfway: true },  // greyed out until half the regular season is done
       ] },
       { label: "Matchup", path: "/matchup" },
-      { label: "Recap", path: "/recap" },
+      { label: "NBA Games", path: "/games" },  // the real NBA games, day / week, with every fantasy player in them
     ],
   },
   {
@@ -39,9 +39,10 @@ const ALL_SECTIONS = [
     label: "Other",
     links: [
       // One link for the draft's three pages (/draft, /draft/room, /draft/results); it lands on the right one.
+      { label: "Recap", path: "/recap" },
       { label: "Draft", path: "/draft" },
-      { label: "Rules", path: "/scoring" },
       { label: "Winnings", path: "/winnings" },
+      { label: "Rules", path: "/scoring" },
       { label: "Projection Check", path: "/projection-check", admin: true },  // commissioner only
       { label: "Feed Log", path: "/feed-log", admin: true },                  // commissioner only: server → NBA feed
       { label: "League Settings", path: "/league-settings" },

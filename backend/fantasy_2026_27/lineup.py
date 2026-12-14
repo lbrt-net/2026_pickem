@@ -724,6 +724,39 @@ def _game_fraction(cur, game_id: str, states: dict | None = None) -> float:
     return max(0.1, played / 48)
 
 
+def team_game_score(cur, rules: dict, g: dict, team: str, extra: dict | None, live_now: bool, states: dict | None) -> dict:
+    """One NBA team's fantasy points in one game it's playing or has played (g: an nba_games row with scores) — the one
+    rule Matchup (week_view) and NBA Games (games.py) both use. {pts, pace, end, breakdown, lines}:
+    - final: pts = its score, breakdown by category;
+    - live before the 4th quarter: points allowed so far look like a shutout, so no score yet (pts None), only its pace;
+    - live from the 4th quarter on: it counts at its projected end — every stat on pace to the end except shot clock
+      violations (counted as they are); not the score as it stands, which can still fall (2026-10-23: Raptors read 45
+      while on pace for 33). end = that projected end; lines = the stat line now and at the end (Matchup's grid)."""
+    home = g["home_team"] == team
+    mine, theirs = (g["home_score"], g["away_score"]) if home else (g["away_score"], g["home_score"])
+    out = {"pts": None, "pace": None, "end": None, "breakdown": None, "lines": None}
+
+    def at_end():
+        frac = _game_fraction(cur, g["game_id"], states)
+        ex = {k: (v if k == "shot_clock_forced" or v is None else round(v / frac)) for k, v in (extra or {}).items()}
+        return scoring_mod.team_line(round(mine / frac), round(theirs / frac), ex)
+
+    if live_now and _game_period(cur, g["game_id"], states) < 4:
+        end_line = at_end()
+        out["pace"] = scoring_mod.score_game(rules["team"], end_line)["total"]
+        out["lines"] = {"now": scoring_mod.team_line(mine, theirs, extra), "end": end_line, "counts": False}
+        return out
+    full = scoring_mod.score_game(rules["team"], scoring_mod.team_line(mine, theirs, extra))
+    out["pts"], out["breakdown"] = full["total"], full["breakdown"]
+    if live_now:
+        end_line = at_end()
+        end_score = scoring_mod.score_game(rules["team"], end_line)
+        out["end"] = out["pts"] = end_score["total"]
+        out["breakdown"] = end_score["breakdown"]
+        out["lines"] = {"now": scoring_mod.team_line(mine, theirs, extra), "end": end_line, "counts": True}
+    return out
+
+
 SNAP_STATS = ("pts", "fgm", "fga", "fg3m", "ftm", "fta", "oreb", "dreb", "ast", "stl", "blk", "tov", "blkd", "clutch_pts")
 
 
@@ -1050,28 +1083,12 @@ def week_view(cur, scenario: str, team_id: str, week_no: int | None = None, inju
                 if e["kind"] == "player":
                     pts = box.get((e["id"], g["game_id"]))
                 elif g["home_score"] is not None:
-                    mine, theirs = (g["home_score"], g["away_score"]) if home else (g["away_score"], g["home_score"])
-                    extra = wx.get((g["game_id"], e["nba_team"]))
-                    if live_now and _game_period(cur, g["game_id"], states) < 4:
-                        # points allowed so far look like a shutout: no score until the 4th, just its pace
-                        frac = _game_fraction(cur, g["game_id"], states)
-                        ex = {k: (v if k == "shot_clock_forced" or v is None else round(v / frac)) for k, v in (extra or {}).items()}
-                        end_line = scoring_mod.team_line(round(mine / frac), round(theirs / frac), ex)
-                        pace = scoring_mod.score_game(rules["team"], end_line)["total"]
-                        team_lines[g["game_id"]] = {"now": scoring_mod.team_line(mine, theirs, extra), "end": end_line, "counts": False}
-                    else:
-                        full = scoring_mod.score_game(rules["team"], scoring_mod.team_line(mine, theirs, extra))
-                        pts, team_bd[g["game_id"]] = full["total"], full["breakdown"]
-                        if live_now:  # 4th quarter on: it counts at its projected end — every stat on pace to the end
-                            # except shot clock violations (counted as they are). Not the score as it stands, which can
-                            # still fall (2026-10-23: Raptors read 45 while on pace for 33)
-                            frac = _game_fraction(cur, g["game_id"], states)
-                            ex = {k: (v if k == "shot_clock_forced" or v is None else round(v / frac)) for k, v in (extra or {}).items()}
-                            end_line = scoring_mod.team_line(round(mine / frac), round(theirs / frac), ex)
-                            end_score = scoring_mod.score_game(rules["team"], end_line)
-                            team_end = end_score["total"]
-                            pts, team_bd[g["game_id"]] = team_end, end_score["breakdown"]
-                            team_lines[g["game_id"]] = {"now": scoring_mod.team_line(mine, theirs, extra), "end": end_line, "counts": True}
+                    ts = team_game_score(cur, rules, g, e["nba_team"], wx.get((g["game_id"], e["nba_team"])), live_now, states)
+                    pts, pace, team_end = ts["pts"], ts["pace"], ts["end"]
+                    if ts["breakdown"] is not None:
+                        team_bd[g["game_id"]] = ts["breakdown"]
+                    if ts["lines"] is not None:
+                        team_lines[g["game_id"]] = ts["lines"]
             missing = bool(not played and hurt and hurt["status"] in OUT
                            and (hurt["return_date"] is None or g["game_date"] < hurt["return_date"])) or (
                 not played and sits and g["status"] == "live")

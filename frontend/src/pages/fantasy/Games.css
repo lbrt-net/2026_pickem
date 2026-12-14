@@ -1,0 +1,90 @@
+/* NBA Games (Games.jsx, 2026-12-13): games beside the top scorers; a game = header strip (score, clock) over the two
+   teams' fantasy points, side by side. */
+.ng-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.ng-step { display: inline-flex; align-items: center; gap: 6px; }
+.ng-when { min-width: 240px; text-align: center; font: var(--type-heading); letter-spacing: var(--ls-heading); text-transform: uppercase; }
+.ng-arrow, .ng-today { height: 30px; min-width: 30px; padding: 0 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+  font: 600 14px var(--font-body); cursor: pointer; }
+.ng-arrow { font-size: 18px; line-height: 1; }
+.ng-arrow:disabled, .ng-today:disabled { opacity: 0.4; cursor: default; }
+
+.ng-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.ng-wait { min-height: 60vh; }
+.ng-none { margin: 8px 0; font-size: var(--fs-base); }
+.ng-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; align-items: start; }
+
+.ng-card { border: 1px solid var(--border-subtle); background: var(--surface); }
+.ng-head { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 12px; padding: 8px 12px;
+  background: var(--surface-2); }
+.ng-team { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ng-team.r { justify-content: flex-end; }
+.ng-team b { font: var(--type-heading); letter-spacing: var(--ls-heading); }
+.ng-score { min-width: 40px; text-align: center; font: var(--type-stat); font-variant-numeric: tabular-nums; }
+.ng-card.live .ng-score { color: var(--live-text); }
+.ng-st { display: inline-flex; align-items: center; gap: 5px; min-width: 64px; justify-content: center; font: var(--type-meta); white-space: nowrap; }
+.ng-st.live { color: var(--live-text); }
+.ng-st.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-red); }
+
+.ng-body { display: grid; grid-template-columns: 1fr 1fr; }
+.ng-side { padding: 4px 0 6px; min-width: 0; }
+.ng-side + .ng-side { border-left: 1px solid var(--border-subtle); }
+.ng-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 26px; padding: 0 12px;
+  font-size: var(--fs-md); }
+.ng-row + .ng-row { border-top: 1px solid var(--border-subtle); }
+.ng-row a, .ng-who a, .ng-wtop a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); text-decoration: none; }
+.ng-row a:hover, .ng-who a:hover, .ng-wtop a:hover { text-decoration: underline; }
+.ng-tm a { font-weight: 700; }
+.ng-own { display: inline-flex; width: 18px; height: 18px; }
+.ng-fp { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ng-fp.best { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.ng-fp i { font-weight: 400; }
+
+.ng-week { display: grid; gap: 16px; }
+.ng-wday { border: 1px solid var(--border-subtle); background: var(--surface); }
+.ng-wday-h { display: block; width: 100%; padding: 8px 12px; border: 0; background: var(--surface-2); color: var(--text); text-align: left;
+  font: var(--type-heading); letter-spacing: var(--ls-heading); text-transform: uppercase; cursor: pointer; }
+.ng-wday-h:hover { background: var(--surface-3); }
+.ng-wrow { display: grid; grid-template-columns: 250px 90px minmax(0, 1fr); align-items: center; gap: 12px; height: 38px; padding: 0 12px; }
+.ng-wrow + .ng-wrow { border-top: 1px solid var(--border-subtle); }
+.ng-wteams { display: grid; grid-template-columns: 22px 40px 36px 36px 40px 22px; align-items: center; gap: 6px; }
+.ng-wteams b { font: var(--type-heading); letter-spacing: var(--ls-heading); }
+.ng-wteams b:last-of-type { text-align: right; }
+.ng-wsc { text-align: center; font: 700 var(--fs-lg) var(--font-display); font-variant-numeric: tabular-nums; }
+.ng-wrow.live .ng-wsc { color: var(--live-text); }
+.ng-wtop { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; font-size: var(--fs-md); }
+
+.ng-top { border: 1px solid var(--border-subtle); background: var(--surface); }
+.ng-h { margin: 0; padding: 10px 12px; background: var(--surface-2); font: var(--type-heading); letter-spacing: var(--ls-heading); text-transform: uppercase; }
+.ng-top ol { margin: 0; padding: 0; list-style: none; }
+.ng-top li { display: grid; grid-template-columns: 22px 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; }
+.ng-top li + li { border-top: 1px solid var(--border-subtle); }
+.ng-top li.live .ng-fp { color: var(--live-text); }
+.ng-rk { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-md); }
+.ng-who { display: grid; min-width: 0; font-size: var(--fs-md); }
+.ng-who small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--type-meta); }
+
+.ng-zones { display: none; }
+
+@media (max-width: 1100px) {
+  .ng-main { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Phones (390px, works at 360): the date stepper gets its own line; Games / Top scorers are two zones under a switch;
+   a week's game wraps its top scorer onto a second line. */
+@media (max-width: 760px) {
+  .ng-bar { gap: 8px 12px; margin-bottom: 10px; }
+  .ng-step { order: 3; flex: 1 1 100%; }
+  .ng-when { flex: 1; min-width: 0; font-size: 14px; }
+  .ng-zones { display: block; margin-bottom: 12px; }
+  .ng-main[data-zone="games"] .ng-top, .ng-main[data-zone="top"] .ng-games { display: none; }
+  .ng-grid { grid-template-columns: minmax(0, 1fr); }
+  .ng-head { gap: 6px; padding: 8px; }
+  .ng-team { gap: 6px; }
+  .ng-score { min-width: 30px; }
+  .ng-st { min-width: 0; }
+  .ng-row { gap: 6px; padding: 0 8px; }
+  .ng-fp { min-width: 30px; }
+  .ng-wrow { grid-template-columns: minmax(0, 1fr) auto; height: auto; padding: 6px 10px; row-gap: 2px; }
+  .ng-wteams { grid-template-columns: 20px 36px 32px 32px 36px 20px; gap: 5px; }
+  .ng-wtop { grid-column: 1 / -1; justify-content: flex-start; }
+}

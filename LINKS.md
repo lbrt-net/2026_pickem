@@ -40,6 +40,16 @@ Status: **real** = exists today · **planned** = will exist when that feature is
 | Team name in the league-wide list | Fantasy team | real — navigates | → pop-up |
 | Game cells (when built) | Game | planned | → game card pop-up |
 
+## NBA Games — `/games?day=` / `/games?week=` (2026-12-13)
+
+| Element | Type | Status | Notes |
+|---|---|---|---|
+| Player / NBA team name in a game card | Player / NBA team | pop-up (`EntityLink`) | — |
+| Player name in Top scorers, a week's top scorer per game | Player | pop-up (`EntityLink`) | — |
+| Day heading in the Week view | — | in-page | switches to that day |
+| Owner icon by a name | Fantasy team | not a link | — |
+| Day / week arrows, Today / This week | — | in-page | not a link |
+
 ## Elsewhere (for later)
 
 - Player page game log: week labels link to `/schedule` (navigates).

@@ -38,6 +38,20 @@ week), then the projection. A week to come shows its games and projection, as be
 name or game list too long for its cell shrinks its own type instead of wrapping. The dot chart is unchanged.
 *Protected by:* none.
 
+## NBA Games page
+
+**2026-12-13 · NBA Games: the real NBA games, day or week.** A page under Matchup in the sidebar (League: Home,
+Standings, Matchup, NBA Games; Recap moved down to Other, above Draft; Winnings above Rules). Day view: every game
+that day — score and clock (live games refresh every 30 seconds, like Matchup), then each team's NBA team (TM) row and
+every player who played, highest fantasy points first, with the owner's icon by owned names and OUT for an owned player
+who sat; for an owned player or NBA team, his best game of the fantasy week so far is underlined (the game that counts).
+A game not started lists the owned players on both teams. Beside it, Top scorers: the day's 15 best single games.
+Week view: the week's games by day (a day's heading opens that day), each with its top fantasy scorer, and Top scorers
+= the week's 25 best single games, one per player (his MAX). Phones: Games / Top scorers switch. Points come from the
+stored box scores (the live pull writes them during games); NBA teams use the same rule as Matchup
+(`lineup.team_game_score`: before the 4th quarter only a pace, in italics). *Protected by:*
+tests/integration/test_games_page.py, tests/test_team_game_score.py.
+
 ## League rules
 
 **2026-10-08 · Auction all-in is allowed.** A team can spend everything on one player. Once it can't afford the
