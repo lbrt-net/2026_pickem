@@ -2,6 +2,15 @@
 
 The plan of attack, decisions made, and decisions still open. Update this file as things land.
 
+## TODO today (commissioner, 2026-12-13)
+1. New fantasy sub page for current games.
+2. Rework the player pop-up again and nail it.
+3. Look at how we do live updates on the site, and how the page updates while a user is connected in various
+   states. Does tab active / inactive matter?
+4. Minor bug fixes / enhancements in the mid-season report.
+
+Over all of these: what data do they need, and do they bring the deadline for a new server much closer?
+
 ## TODO tomorrow: database cleanup (deferred 2026-11-30)
 Extra live snapshots from the second copy (Nov 23–30, ~2x rows per game minute in nba_live_snapshots) are still in the
 table. One-time cleanup, run by the commissioner in the Railway console: backup first, `df -h` check, small batches,
