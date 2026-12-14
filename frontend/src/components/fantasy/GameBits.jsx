@@ -36,14 +36,15 @@ export function Status({ g }) {
   return <span className="ng-st">{g.tipoff ? tipTime(g.tipoff) : "TBD"}</span>;
 }
 
-export function ScoreStrip({ g, size = 30 }) {
+// the score strip; `box` = the game's box score link, under the status (NBA Games cards)
+export function ScoreStrip({ g, size = 30, box = null }) {
   const [a, h] = g.teams;
   const on = g.status === "live" || g.status === "final";
   return (
     <header className="ng-head">
       <span className="ng-team"><NbaTeamSquare tricode={a.team} size={size} /><b>{a.team}</b></span>
       <span className="ng-score">{on ? a.score : ""}</span>
-      <Status g={g} />
+      <span className="ng-mid"><Status g={g} />{box}</span>
       <span className="ng-score">{on ? h.score : ""}</span>
       <span className="ng-team r"><b>{h.team}</b><NbaTeamSquare tricode={h.team} size={size} /></span>
     </header>

@@ -1,6 +1,6 @@
 """NBA Games page (2026-12-13, commissioner: "a centralized hub to look at game level performances").
 
-Version 1 (commissioner, 2026-12-13): one day at a time. Each real NBA game of the day with its top 3 fantasy scorers
+Version 1 (commissioner, 2026-12-13): one day at a time. Each real NBA game of the day with each team's top 3 fantasy scorers
 (live games as they stand, updated by the 30-second live pull) and a link to that game's own page, the fantasy box
 score (`game`). Beside them the leader list, daily (the day's best single games) or weekly (the fantasy week that day
 is in, each player's best game: MAX); paging the day moves both. Each leader: who he did it against, the date, his
@@ -16,14 +16,17 @@ from . import engine
 from . import etch as etch_mod
 from . import scoring as scoring_mod
 from .lineup import _live_states, team_game_score
-from .logic import player_points
-from .player_page import _dnp_text
+from .logic import player_points, score_breakdown
+from .player_page import CATS, GROUPS, _dnp_text
 from .weeks import week_for
 
 TOP_N = 10      # the leader list, daily or weekly
-GAME_TOP = 3    # each game's top fantasy scorers on the day page
+GAME_TOP = 3    # each team's top fantasy scorers in a game on the day page
 
 BOX = ("pts", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb", "ast", "stl", "blk", "tov", "blkd", "clutch_pts")
+# not in the game at all (inactive, didn't dress, not with the team): the box score's short list under the table;
+# a coach's-decision DNP (no reason) stays in the table (commissioner, 2026-12-13)
+OUT_CODES = ("INACTIVE_", "DND_", "NWT_")
 
 
 def _week_json(w: dict) -> dict:
@@ -78,7 +81,7 @@ def _score(cur, L: dict, games: list[dict]) -> tuple[dict, dict, dict]:
         if g["home_score"] is not None:
             for t in (g["away_team"], g["home_team"]):
                 ts = team_game_score(cur, rules, g, t, tx.get((g["game_id"], t)), g["status"] == "live", states)
-                teams[t] = {"fp": ts["pts"], "pace": ts["pace"]}
+                teams[t] = {"fp": ts["pts"], "pace": ts["pace"], "cat": ts["breakdown"]}
         scored[g["game_id"]] = {"players": rows, "teams": teams}
     return scored, box, states
 
@@ -119,7 +122,7 @@ def _leader(p: dict, g: dict, L: dict, gp: dict) -> dict:
 
 
 def view(cur, scenario: str, day: date | None = None) -> dict:
-    """One day's games (default the league's today), each with its top 3; the day's and its fantasy week's leaders."""
+    """One day's games (default the league's today), each team's top 3 in each; the day's and its fantasy week's leaders."""
     L = _league(cur, scenario)
     d = day or L["today"]
     wk = week_for(L["weeks"], d)
@@ -136,10 +139,12 @@ def view(cur, scenario: str, day: date | None = None) -> dict:
         players = sorted((scored.get(g["game_id"]) or {}).get("players", []), key=lambda p: (-p["fp"], p["name"] or ""))
         for p in players:
             day_rows.append(_leader(p, g, L, gp))
-        out_games.append({**_head(g, states), "top": [
-            {"id": p["id"], "name": p["name"], "team": p["team"], "fp": p["fp"], "owner": L["owner"].get(p["id"]),
-             "best": bool(L["best_mode"]["player"] and best.get(p["id"], (None, None))[1] == g["game_id"])}
-            for p in players[:GAME_TOP]]})
+        head = _head(g, states)
+        for side in head["teams"]:  # each team's top 3
+            side["top"] = [{"id": p["id"], "name": p["name"], "team": p["team"], "fp": p["fp"], "owner": L["owner"].get(p["id"]),
+                            "best": bool(L["best_mode"]["player"] and best.get(p["id"], (None, None))[1] == g["game_id"])}
+                           for p in players if p["team"] == side["team"]][:GAME_TOP]
+        out_games.append(head)
     day_rows.sort(key=lambda x: (-x["fp"], x["name"] or ""))
 
     week_rows = []
@@ -155,8 +160,10 @@ def view(cur, scenario: str, day: date | None = None) -> dict:
 
 
 def game(cur, scenario: str, game_id: str) -> dict:
-    """One game's fantasy box score: each team's fantasy points (TM) and every player listed — minutes, the box line,
-    fantasy points, owner, whether it's his best game of the fantasy week so far; DNPs with the reason."""
+    """One game's fantasy box score, per team (commissioner, 2026-12-13): the NBA team's own fantasy points by its
+    scoring parts (cats: team_cats), every player who dressed with his fantasy points by category (cats: player
+    cats, the player page's order), minutes, owner, whether it's his best game of the fantasy week so far, a DNP's
+    reason; and the players not in the game at all (inactive, didn't dress, not with the team) as a short list."""
     L = _league(cur, scenario)
     cur.execute("SELECT game_date FROM nba_games WHERE game_id = %s AND game_type = 'regular'", (game_id,))
     row = cur.fetchone()
@@ -170,6 +177,13 @@ def game(cur, scenario: str, game_id: str) -> dict:
     best, _ = _bests(wk, all_games, scored)
     sc = scored.get(game_id) or {"players": [], "teams": {}}
     fp = {p["id"]: p["fp"] for p in sc["players"]}
+    rules = L["rules"]
+    order = {k: i for i, k in enumerate(CATS)}
+    group = {k: grp for grp, ks in GROUPS.items() for k in ks}
+    pcomp = sorted(rules["player"]["components"], key=lambda c: order.get(c["id"], len(order)))
+    cats = [{"id": c["id"], "label": c["label"], "group": group.get(c["id"])} for c in pcomp]
+    team_cats = [{"id": c["id"], "label": c["label"]} for c in rules["team"]["components"]]
+    r1 = lambda bd: {k: round(v, 1) for k, v in bd.items()}
 
     def is_best(eid):
         return bool(L["best_mode"]["team" if eid in (g["home_team"], g["away_team"]) else "player"]
@@ -179,18 +193,25 @@ def game(cur, scenario: str, game_id: str) -> dict:
     for side in head["teams"]:
         t = side["team"]
         tv = sc["teams"].get(t, {})
-        side.update(fp=tv.get("fp"), pace=tv.get("pace"), owner=L["owner"].get(t), best=is_best(t) and tv.get("fp") is not None)
-        rows = []
+        side.update(fp=tv.get("fp"), pace=tv.get("pace"), owner=L["owner"].get(t), best=is_best(t) and tv.get("fp") is not None,
+                    cat=r1(tv["cat"]) if tv.get("cat") else None)
+        rows, out = [], []
         for r in box.get(game_id, []):
             if r["team"] != t:
                 continue
             played = (r["minutes"] or 0) > 0
+            why = str(r["dnp_reason"] or "")
+            if not played and why.startswith(OUT_CODES):
+                out.append({"id": r["player_id"], "name": r["player_name"], "owner": L["owner"].get(r["player_id"]),
+                            "why": _dnp_text(why)})
+                continue
             rows.append({"id": r["player_id"], "name": r["player_name"], "owner": L["owner"].get(r["player_id"]),
                          "min": round(r["minutes"]) if played else None,
-                         "pts": r["pts"], "reb": (r["oreb"] or 0) + (r["dreb"] or 0), "ast": r["ast"], "stl": r["stl"],
-                         "blk": r["blk"], "tov": r["tov"],
                          "fp": fp.get(r["player_id"]), "best": played and is_best(r["player_id"]),
+                         "cat": r1(score_breakdown(r, rules)) if played else None,
                          "dnp": None if played else (_dnp_text(r["dnp_reason"]) if g["status"] == "final" or r["dnp_reason"] else None)})
         rows.sort(key=lambda p: (p["fp"] is None, -(p["fp"] or 0), -(p["min"] or 0), p["name"] or ""))
-        side["players"] = rows
-    return {**head, "today": L["today"].isoformat(), "week": _week_json(wk) if wk else None}
+        out.sort(key=lambda p: (p["owner"] is None, p["name"] or ""))
+        side["players"], side["out"] = rows, out
+    return {**head, "today": L["today"].isoformat(), "week": _week_json(wk) if wk else None,
+            "cats": cats, "team_cats": team_cats}

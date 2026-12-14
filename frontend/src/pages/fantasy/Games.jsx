@@ -11,10 +11,11 @@ import useFantasyScenario from "../../hooks/useFantasyScenario";
 import { API } from "../../utils/helpers";
 import "./Games.css";
 
-// NBA Games, version 1 (commissioner, 2026-12-13): one day at a time. Each real NBA game with its top 3 fantasy scorers
+// NBA Games, version 1 (commissioner, 2026-12-13): one day at a time. Each real NBA game with each team's top 3 fantasy scorers
 // (live games as they stand, refreshed every 30 seconds like Matchup) and a link to the game's own page (GameBox.jsx,
 // the fantasy box score). Beside them the leaders, Daily (that day) or Weekly (the fantasy week that day is in, each
-// player's MAX): who he did it against, the date, his owner, games played that week. Paging the day moves both.
+// player's MAX): who he did it against, the date, his owner, fantasy points; Weekly also games played that week (GP).
+// Paging the day moves both.
 // Pictures are the players' and NBA teams'; an owner is his fantasy team's abbreviation and icon. GET /games (games.py).
 
 const f1 = v => minus((Math.round(v * 10) / 10).toFixed(1));
@@ -27,23 +28,30 @@ const shiftDay = (iso, d) => {
 const dayLong = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 const dayShort = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const md = iso => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-// a game: the score strip, its top 3 fantasy scorers (always 3 rows, so every card is the same height), the box score
+// a game: the score strip (its box score link under the status), then each team's top 3 — side by side in a wide card,
+// the home team's under the away team's in a narrow one (Games.css @container) — always 3 rows a
+// team, so every card is the same size
 function GameCard({ g, teamsById }) {
-  const rows = [0, 1, 2].map(i => g.top[i] || null);
   return (
     <section className={`ng-card${g.status === "live" ? " live" : ""}`}>
-      <ScoreStrip g={g} />
+      <ScoreStrip g={g} size={26} box={<Link className="ng-box" to={`${base()}/games/${g.id}`}>Box score ›</Link>} />
       <div className="ng-body">
-        {rows.map((p, i) => p ? (
-          <div key={p.id} className="ng-row">
-            <Pic id={p.id} team={p.team} />
-            <EntityLink id={p.id} name={initialLast(p.name)} />
-            <Owner team={teamsById[p.owner]} />
-            <span className={`ng-fp${p.best && p.owner ? " best" : ""}`}>{f1(p.fp)}</span>
+        {g.teams.map(t => (
+          <div key={t.team} className="ng-col">
+            {[0, 1, 2].map(i => {
+              const p = (t.top || [])[i];
+              return p ? (
+                <div key={p.id} className="ng-row">
+                  <Pic id={p.id} team={p.team} w={30} h={22} />
+                  <EntityLink id={p.id} name={initialLast(p.name)} />
+                  <Owner team={teamsById[p.owner]} />
+                  <span className={`ng-fp${p.best && p.owner ? " best" : ""}`}>{f1(p.fp)}</span>
+                </div>
+              ) : <div key={`e${i}`} className="ng-row" />;
+            })}
           </div>
-        ) : <div key={`e${i}`} className="ng-row" />)}
+        ))}
       </div>
-      <Link className="ng-box" to={`${base()}/games/${g.id}`}>Box score ›</Link>
     </section>
   );
 }
@@ -55,10 +63,10 @@ function Leaders({ rows, teamsById, mode, onMode, span }) {
         <Seg options={[["day", "Daily"], ["week", "Weekly"]]} value={mode} onChange={onMode} />
         <span className="ng-span">{span}</span>
       </div>
-      <div className="ng-lrow ng-lhead"><span /><span /><span /><span /><span>GP</span><span>FP</span></div>
+      <div className={`ng-lrow ng-lhead${mode === "week" ? " wk" : ""}`}><span /><span /><span /><span />{mode === "week" && <span>GP</span>}<span>FP</span></div>
       <ol>
         {rows.map((r, i) => (
-          <li key={r.id} className={`ng-lrow${r.live ? " live" : ""}`}>
+          <li key={r.id} className={`ng-lrow${mode === "week" ? " wk" : ""}${r.live ? " live" : ""}`}>
             <span className="ng-rk">{i + 1}</span>
             <Pic id={r.id} team={r.team} w={36} h={26} />
             <span className="ng-who">
@@ -66,7 +74,7 @@ function Leaders({ rows, teamsById, mode, onMode, span }) {
               <small>{r.home ? "vs" : "@"} {r.opp} · {dayShort(r.date)}</small>
             </span>
             <Owner team={teamsById[r.owner]} />
-            <span className="ng-gp">{r.gp}</span>
+            {mode === "week" && <span className="ng-gp">{r.gp}</span>}
             <span className="ng-fp">{f1(r.fp)}</span>
           </li>
         ))}

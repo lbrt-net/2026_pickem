@@ -1,4 +1,4 @@
-/* NBA Games, version 1 (Games.jsx, 2026-12-13): the day's games, each a score strip over its top 3 fantasy scorers and
+/* NBA Games, version 1 (Games.jsx, 2026-12-13): the day's games, each a score strip over each team's top 3 fantasy scorers and
    a link to its box score, beside the leaders (Daily / Weekly). A game's box score page (GameBox.jsx) uses gb-*. */
 .ng-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .ng-step { display: inline-flex; align-items: center; gap: 6px; }
@@ -8,14 +8,14 @@
 .ng-arrow { font-size: 18px; line-height: 1; }
 .ng-arrow:disabled, .ng-today:disabled { opacity: 0.4; cursor: default; }
 
-.ng-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+.ng-main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
 .ng-wait { min-height: 60vh; }
 .ng-none { margin: 8px 0; font-size: var(--fs-base); }
-.ng-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.ng-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 12px; align-items: start; }
 
 /* a game */
-.ng-card { border: 1px solid var(--border-subtle); background: var(--surface); }
-.ng-head { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 10px; padding: 8px 12px;
+.ng-card { border: 1px solid var(--border-subtle); background: var(--surface); container-type: inline-size; }
+.ng-head { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 10px; padding: 5px 10px;
   background: var(--surface-2); }
 .ng-team { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .ng-team.r { justify-content: flex-end; }
@@ -26,21 +26,29 @@
 .ng-st.live { color: var(--live-text); }
 .ng-st.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-red); }
 
-.ng-body { padding: 2px 0; }
-.ng-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 40px; align-items: end; gap: 10px; height: 34px; padding: 0 12px;
+.ng-body { display: grid; grid-template-columns: 1fr 1fr; }
+.ng-col { min-width: 0; }
+.ng-col + .ng-col { border-left: 1px solid var(--border-subtle); }
+/* a card too narrow for two full names side by side: the home team's 3 under the away team's */
+@container (max-width: 600px) {
+  .ng-body { grid-template-columns: minmax(0, 1fr); }
+  .ng-col + .ng-col { border-left: 0; border-top: 2px solid var(--border); }
+}
+.ng-mid { display: grid; justify-items: center; gap: 1px; }
+.ng-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto 34px; align-items: end; gap: 6px; height: 28px; padding: 0 8px;
   font-size: var(--fs-md); }
 .ng-row > a, .ng-row > .ng-own, .ng-row > .ng-fp { align-self: center; }
 .ng-row + .ng-row { border-top: 1px solid var(--border-subtle); }
 .ng-row a, .ng-who a, .gb-who a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); text-decoration: none; }
 .ng-row a:hover, .ng-who a:hover, .gb-who a:hover { text-decoration: underline; }
-.ng-box { display: block; padding: 7px 12px; border-top: 1px solid var(--border-subtle); color: var(--text); font-size: var(--fs-md);
-  font-weight: 600; text-decoration: none; text-align: right; }
-.ng-box:hover { background: var(--surface-2); }
+.ng-box { color: var(--text); font: var(--type-meta); font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
+  white-space: nowrap; }
+.ng-box:hover { text-decoration-thickness: 2px; }
 
 .ng-pic { position: relative; display: inline-block; flex-shrink: 0; overflow: hidden; }
 .ng-pic > span { position: absolute; left: 12%; right: 12%; bottom: 0; height: 72%; border-radius: 999px 999px 0 0; opacity: 0.6; }
 .ng-pic img { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
-.ng-own { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.ng-own { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
 .ng-fp { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .ng-fp.best, .gb-fp.best { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
 
@@ -49,10 +57,11 @@
 .ng-top-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; background: var(--surface-2); }
 .ng-span { font: var(--type-meta); white-space: nowrap; }
 .ng-top ol { margin: 0; padding: 0; list-style: none; }
-.ng-lrow { display: grid; grid-template-columns: 20px 36px minmax(0, 1fr) 64px 26px 44px; align-items: center; gap: 8px; min-height: 44px;
+.ng-lrow { display: grid; grid-template-columns: 20px 36px minmax(0, 1fr) 64px 44px; align-items: center; gap: 8px; min-height: 44px;
   padding: 0 12px; }
 .ng-top li + li { border-top: 1px solid var(--border-subtle); }
 .ng-top li.live .ng-fp { color: var(--live-text); }
+.ng-lrow.wk { grid-template-columns: 20px 36px minmax(0, 1fr) 64px 26px 44px; }
 .ng-lhead { min-height: 0; padding-top: 6px; padding-bottom: 4px; font: var(--type-meta); }
 .ng-lhead span:nth-last-child(-n+2) { text-align: right; }
 .ng-rk, .ng-gp { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-md); }
@@ -79,6 +88,15 @@
 .gb-tm .gb-who a { font-weight: 700; }
 .gb-own { text-align: left !important; width: 84px; }
 .gb-dnp { text-align: left !important; }
+.gb-pick .lc-sw button { display: inline-flex; align-items: center; }
+.gb-tg { display: inline-flex; align-items: center; gap: 8px; }
+.gb-groups th { padding-bottom: 0; text-align: left; }
+.gb-table .gb-g { border-left: 1px solid var(--border-subtle); }
+.gb-out { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 8px; border-top: 1px solid var(--border-subtle); font-size: var(--fs-md); }
+.gb-out b { font: var(--type-meta); text-transform: uppercase; letter-spacing: var(--ls-heading); }
+.gb-o { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.gb-o a { color: var(--text); text-decoration: none; font-weight: 600; }
+.gb-o a:hover { text-decoration: underline; }
 .gb-fp { font-weight: 600; min-width: 44px; padding-right: 14px !important; }
 .gb-fp i { font-weight: 400; }
 
@@ -98,7 +116,8 @@
   .ng-team { gap: 6px; }
   .ng-score { min-width: 30px; }
   .ng-st { min-width: 0; }
-  .ng-row { gap: 8px; padding: 0 10px; }
-  .ng-lrow { grid-template-columns: 18px 32px minmax(0, 1fr) 58px 22px 40px; gap: 6px; padding: 0 10px; }
+  .ng-row { gap: 6px; padding: 0 10px; }
+  .ng-lrow { grid-template-columns: 18px 32px minmax(0, 1fr) 58px 40px; gap: 6px; padding: 0 10px; }
+  .ng-lrow.wk { grid-template-columns: 18px 32px minmax(0, 1fr) 58px 22px 40px; }
   .gb-table .gb-name { min-width: 150px; }
 }

@@ -1,5 +1,5 @@
-"""NBA Games page, version 1 (games.py, commissioner 2026-12-13): one day at a time — each game with its top 3 fantasy
-scorers; the leader list daily (the day) or weekly (the fantasy week the day is in, each player's MAX) with opponent,
+"""NBA Games page, version 1 (games.py, commissioner 2026-12-13): one day at a time — each game with each team's top 3
+fantasy scorers; the leader list daily (the day) or weekly (the fantasy week the day is in, each player's MAX) with opponent,
 date, owner and games played; each game's own fantasy box score; a live game counts as it stands."""
 from datetime import date
 
@@ -21,8 +21,10 @@ def test_day_shows_each_games_top_three_and_both_leader_lists(league):
     assert v["date"] == "2025-10-21" and v["week"]["week"] == 1 and [g["id"] for g in v["games"]] == ["g1"]
     g = v["games"][0]
     assert [t["team"] for t in g["teams"]] == ["BBB", "AAA"]  # away first
-    assert len(g["top"]) == 3 and [p["fp"] for p in g["top"]] == sorted((p["fp"] for p in g["top"]), reverse=True)
-    by = {p["id"]: p for p in g["top"]}
+    # each team's own top 3 (BBB: pb1, pb2; AAA: pa1), highest first
+    assert [{p["id"] for p in t["top"]} for t in g["teams"]] == [{"pb1", "pb2"}, {"pa1"}]
+    assert all([p["fp"] for p in t["top"]] == sorted((p["fp"] for p in t["top"]), reverse=True) for t in g["teams"])
+    by = {p["id"]: p for t in g["teams"] for p in t["top"]}
     assert by["pa1"]["fp"] == _fp(cur, "pa1", "g1") and by["pa1"]["owner"] == A and by["pa1"]["best"]
     # daily = the day's games only; weekly = the whole fantasy week (g1–g3), one row per player at his best game
     assert {r["game_id"] for r in v["day_top"]} == {"g1"}
@@ -45,11 +47,25 @@ def test_paging_the_day_moves_the_week(league):
 def test_game_page_is_the_fantasy_box_score(league):
     league.clock(date(2025, 10, 26))
     cur = league.cur
+    # two AAA players who didn't play: one inactive (not in the game at all), one a coach's decision
+    for pid, why in (("zz_inactive", "INACTIVE_INJURY"), ("zz_cd", None)):
+        cur.execute("""INSERT INTO nba_player_games (game_id, player_id, season, player_name, team, starter, minutes, dnp_reason)
+                       VALUES ('g1', %s, '2025-26', %s, 'AAA', FALSE, 0, %s)""", (pid, pid, why))
+    league.commit()
     g = games.game(cur, S, "g1")
     assert [t["team"] for t in g["teams"]] == ["BBB", "AAA"] and all(t["fp"] is not None for t in g["teams"])
+    # fantasy columns: the league's player scoring categories and the NBA team's own parts
+    rules = scoring.league_rules(cur, S)
+    assert {c["id"] for c in g["cats"]} == {c["id"] for c in rules["player"]["components"]}
+    assert [c["id"] for c in g["team_cats"]] == [c["id"] for c in rules["team"]["components"]]
+    assert all(abs(sum(t["cat"].values()) - t["fp"]) < 0.2 for t in g["teams"])
     aaa = {p["id"]: p for p in g["teams"][1]["players"]}
-    assert aaa["pa1"]["fp"] == _fp(cur, "pa1", "g1") and aaa["pa1"]["pts"] == 30 and aaa["pa1"]["min"] == 30
+    assert aaa["pa1"]["fp"] == _fp(cur, "pa1", "g1") and aaa["pa1"]["min"] == 30
+    assert abs(sum(aaa["pa1"]["cat"].values()) - aaa["pa1"]["fp"]) < 0.2
     assert aaa["pa1"]["owner"] == A and aaa["pa1"]["best"]
+    # the coach's decision stays in the table; the inactive player is only in the short list
+    assert aaa["zz_cd"]["min"] is None and aaa["zz_cd"]["dnp"] and "zz_inactive" not in aaa
+    assert g["teams"][1]["out"] == [{"id": "zz_inactive", "name": "zz_inactive", "owner": None, "why": "Injury"}]
 
 
 def test_a_live_game_counts_as_it_stands(league):
@@ -61,7 +77,7 @@ def test_a_live_game_counts_as_it_stands(league):
     v = games.view(cur, S, day=date(2025, 10, 22))
     g = v["games"][0]
     assert g["status"] == "live" and g["period"] == 2
-    assert next(p for p in g["top"] if p["id"] == "pb1")["fp"] == _fp(cur, "pb1", "g3")
+    assert next(p for t in g["teams"] for p in t["top"] if p["id"] == "pb1")["fp"] == _fp(cur, "pb1", "g3")
     assert all(r["live"] for r in v["day_top"])
     box = games.game(cur, S, "g3")
     assert all(t["fp"] is None and t["pace"] is not None for t in box["teams"])  # before the 4th: pace only, like Matchup

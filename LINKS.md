@@ -54,7 +54,8 @@ Status: **real** = exists today · **planned** = will exist when that feature is
 | Element | Type | Status | Notes |
 |---|---|---|---|
 | ‹ date (top) | NBA Games | real link | back to that day |
-| Player / Team name | Player / NBA team | pop-up (`EntityLink`) | — |
+| Team toggle | — | in-page | `?team=`, not a link |
+| Player / Team name, Inactive list names | Player / NBA team | pop-up (`EntityLink`) | — |
 | Owner icon + abbreviation | Fantasy team | not a link | — |
 
 ## Elsewhere (for later)
