@@ -1,6 +1,6 @@
 import TeamIcon from "./TeamIcon";
 import { NbaTeamSquare } from "./RosterBits";
-import { NBA_TEAMS } from "./nbaTeams";
+import { NBA_TEAMS, tone } from "./nbaTeams";
 import { headshotSmall } from "./media";
 
 // Pieces shared by the NBA Games page and a game's box score page (pages/fantasy/Games.jsx, GameBox.jsx; styles in
@@ -41,7 +41,7 @@ export function ScoreStrip({ g, size = 30 }) {
   const [a, h] = g.teams;
   const on = g.status === "live" || g.status === "final";
   return (
-    <header className="ng-head">
+    <header className="ng-head" style={{ "--ca": tone(a.team), "--ch": tone(h.team) }}>
       <span className="ng-team"><NbaTeamSquare tricode={a.team} size={size} /><b>{a.team}</b></span>
       <span className="ng-score">{on ? a.score : ""}</span>
       <span className="ng-mid"><Status g={g} /></span>

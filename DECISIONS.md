@@ -40,6 +40,13 @@ name or game list too long for its cell shrinks its own type instead of wrapping
 
 ## NBA Games page
 
+**2026-12-14 · NBA Games look: "arena lite"** (commissioner picked it of three looks on the same layout; lighter than
+the Trades tile). A game's score strip is lit like the Trades tile: each NBA team's color strongest at its outer edge
+(away left, home right), black in the middle, an orange slash behind the status, grain; each team's column of top 3
+washed in its color from the top; the leaders' header black, each leader row washed from the left in his NBA team's
+color. Black or near-black team colors use the second color when it's a real color, else a lifted grey; navy / deep
+purple are lifted a little (nbaTeams.js `tone`). The box score page's strip is the same. No check (a look).
+
 **2026-12-13 · NBA Games, version 1 (commissioner): one day at a time; each game shows its top 3; the leaders are
 Daily or Weekly.** 2026-12-14 (commissioner): the week and the day are each their own row with their own arrows — week
 ‹ › = 7 days back / forward, day ‹ › = 1 day (which may stay in the same week) — and a calendar button to pick any

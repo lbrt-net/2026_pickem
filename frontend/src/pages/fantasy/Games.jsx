@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import FantasyShell from "../../components/fantasy/FantasyShell";
 import { Owner, Pic, ScoreStrip } from "../../components/fantasy/GameBits";
 import { NbaTeamSquare } from "../../components/fantasy/RosterBits";
-import { NBA_TEAMS } from "../../components/fantasy/nbaTeams";
+import { NBA_TEAMS, tone } from "../../components/fantasy/nbaTeams";
 import { EntityLink } from "../../components/fantasy/links";
 import { Seg } from "../../components/fantasy/ListControls";
 import { load, useCached } from "../../components/fantasy/cache";
@@ -41,7 +41,7 @@ function GameCard({ g, teamsById }) {
       <ScoreStrip g={g} size={26} />
       <div className="ng-body">
         {g.teams.map(t => (
-          <div key={t.team} className="ng-col">
+          <div key={t.team} className="ng-col" style={{ "--c": tone(t.team) }}>
             {[0, 1, 2].map(i => {
               const p = (t.top || [])[i];
               return p ? (
@@ -139,7 +139,7 @@ function Leaders({ rows, teamsById, mode, onMode, span }) {
       <div className={`ng-lrow ng-lhead${mode === "week" ? " wk" : ""}`}><span /><span /><span /><span />{mode === "week" && <span>GP</span>}<span>FP</span></div>
       <ol>
         {rows.map((r, i) => (
-          <li key={`${r.id}-${r.game_id}`} className={`ng-lrow${mode === "week" ? " wk" : ""}${r.live ? " live" : ""}${i >= ONE_STACK_TOP ? " ng-more" : ""}`}>
+          <li key={`${r.id}-${r.game_id}`} style={{ "--c": tone(r.team) }} className={`ng-lrow${mode === "week" ? " wk" : ""}${r.live ? " live" : ""}${i >= ONE_STACK_TOP ? " ng-more" : ""}`}>
             <span className="ng-rk">{i + 1}</span>
             <Face r={r} w={36} h={26} />
             <span className="ng-who">

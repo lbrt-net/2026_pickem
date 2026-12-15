@@ -11,6 +11,8 @@ The plan of attack, decisions made, and decisions still open. Update this file a
    Daily / Weekly (DECISIONS "NBA Games page", 2026-12-13).
    2026-12-14: week row + day row with their own arrows, calendar with games per date, NBA teams in the top 3 and the
    leaders. Commissioner: likes the function and format; **next: a massive style upgrade** (function and format stay).
+   2026-12-14: style upgrade built, the "arena lite" look (commissioner picked it of three): score strips lit in each
+   NBA team's color with an orange slash, columns and leader rows washed in team color; the box score's strip too.
 2. Rework the player pop-up again and nail it. What the site really lacks is a way to track how players are doing
    RIGHT NOW, in the last week or the current game; today that's convoluted and takes lots of pages (the player
    page). The pop-up needs to carry some info from the last game, on desktop and mobile, without bloating the

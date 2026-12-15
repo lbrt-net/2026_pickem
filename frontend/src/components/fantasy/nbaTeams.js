@@ -34,6 +34,19 @@ export const NBA_TEAMS = {
   WAS: { city: "Washington", nickname: "Wizards", primary: "#c8102e", secondary: "#0c2340" },
 };
 
+// An NBA team's color as it should show on the dark page (2026-12-14): black primaries (Nets, Heat, Blazers, Kings,
+// Spurs) use their second color when it's a real color, else a lifted grey; very dark ones (navy, deep purple) lifted
+// a little toward the text color so they don't vanish into the background.
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const lum = h => { const [r, g, b] = rgb(h).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const sat = h => { const c = rgb(h); return Math.max(...c) - Math.min(...c); };
+export function tone(tri) {
+  const t = NBA_TEAMS[tri];
+  if (!t) return "var(--surface-3)";
+  if (lum(t.primary) < 0.004 && sat(t.secondary) > 0.25) return t.secondary;
+  return lum(t.primary) < 0.03 ? `color-mix(in srgb, ${t.primary} 72%, var(--text))` : t.primary;
+}
+
 // Two lines: first / last for players (split at the first space until the NBA's own first/last
 // names are stored — ROADMAP), city / nickname for NBA teams.
 export function nameLines(entry) {
