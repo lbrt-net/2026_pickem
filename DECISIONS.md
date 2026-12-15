@@ -47,8 +47,8 @@ date, each date showing its number of NBA games (none = faded, not clickable); t
 Weekly stays in the leaders box (it switches only the leaders). A page under Matchup in the sidebar (League: Home, Standings, Matchup, NBA Games; Recap moved down
 to Other, above Draft; Winnings above Rules). The day's games, paged a day at a time (no week view, no page that grows
 without end): each game's score and clock (live games refresh every 30 seconds, like Matchup) and each team's own top
-3 fantasy scorers — its players and the NBA team itself (2026-12-14; a live NBA team isn't there before the 4th quarter
-— not in the top 3, not in the leaders — and in the 4th shows its projected end in italics until final, the box score's Team row too), away team left, home team right, always 3 rows a team so every card is the same size (2026-12-13
+3 fantasy scorers — its players and the NBA team itself (2026-12-14; a live team before the 4th quarter by its pace,
+in italics; in the 4th its projected end, also in italics until final, the box score's Team row too), away team left, home team right, always 3 rows a team so every card is the same size (2026-12-13
 rework: "top 3 by team"), and "Box score ›" along the bottom of the card; away left, home right at every width, phones
 included (a narrow card shows the owner's icon without the abbreviation). Pictures are the
 players' and NBA teams', not the fantasy teams'; an owner is shown as his fantasy team's icon and abbreviation. An

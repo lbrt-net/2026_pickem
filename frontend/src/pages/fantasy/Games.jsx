@@ -120,7 +120,7 @@ function Calendar({ day, counts, first, last, onPick }) {
 }
 
 // a row's picture and name: a player's headshot + "J. Tatum", or an NBA team's logo + "Celtics" (teams count like
-// players in a game's top 3 and the leaders, 2026-12-14); an NBA team shows from the 4th quarter, its projected end in italics until final (2026-12-14)
+// players in a game's top 3 and the leaders, 2026-12-14); a live NBA team is in italics until final: its pace before the 4th, its projected end in the 4th (2026-12-14)
 const isTeam = r => r?.kind === "nba_team";
 const Face = ({ r, w, h }) => (isTeam(r) ? <span className="ng-tlogo" style={{ width: w, height: h }}><NbaTeamSquare tricode={r.team} size={h - 2} /></span>
   : <Pic id={r.id} team={r.team} w={w} h={h} />);

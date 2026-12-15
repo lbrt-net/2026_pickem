@@ -125,12 +125,13 @@ def _leader(p: dict, g: dict, L: dict, gp: dict) -> dict:
 
 
 def _team_row(t: str, tv: dict | None) -> dict | None:
-    """An NBA team as one of the game's / day's / week's rows (commissioner, 2026-12-14: teams count like players).
-    2026-12-14 (commissioner): not there before the 4th quarter (only a pace then); in the 4th its projected end, in
-    italics (pace = True), until the game is final."""
-    if not tv or tv["fp"] is None:
+    """An NBA team as one of the game's / day's / week's rows (commissioner, 2026-12-14: teams count like players):
+    its fantasy points, or live before the 4th quarter only its pace (Matchup's rule). Both are projections until the
+    game is final, so both are in italics (pace = True; the 4th quarter's projected end too, 2026-12-14)."""
+    v = tv and (tv["fp"] if tv["fp"] is not None else tv["pace"])
+    if v is None:
         return None
-    return {"id": t, "name": t, "team": t, "kind": "nba_team", "fp": round(tv["fp"], 1), "pace": bool(tv.get("proj"))}
+    return {"id": t, "name": t, "team": t, "kind": "nba_team", "fp": round(v, 1), "pace": tv["fp"] is None or bool(tv.get("proj"))}
 
 
 def _counts(cur, season: str) -> dict:
