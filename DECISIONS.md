@@ -40,6 +40,13 @@ name or game list too long for its cell shrinks its own type instead of wrapping
 
 ## NBA Games page
 
+**2026-12-15 · NBA Games owners are the team that had him that week** (commissioner: "show the team that had
+them historically via service time"). Every owner on the page — each game's top 3, Daily / Weekly leaders, the box
+score (Team row and Inactive list too) — is the fantasy team whose lineup he was in for that game's fantasy week: the
+lock record (Service Time), even if he's been traded or dropped since; in the week under way, roster players not
+locked yet. In nobody's lineup that week (a free agent then, or added after his lock) = no owner. A week not begun yet:
+today's roster. *Checks: tests/integration/test_games_page.py::test_owner_is_the_team_that_had_him_that_week.*
+
 **2026-12-14 · NBA Games look: "arena lite"** (commissioner picked it of three looks on the same layout; lighter than
 the Trades tile). A game's score strip is lit like the Trades tile: each NBA team's color strongest at its outer edge
 (away left, home right), black in the middle, an orange slash behind the status, grain; each team's column of top 3

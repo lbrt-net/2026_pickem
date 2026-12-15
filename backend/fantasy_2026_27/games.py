@@ -8,8 +8,8 @@ is in, each player's best game: MAX); paging the day moves both. Each leader: wh
 owner, and how many games he played that week.
 
 Reads only what the site already stores: nba_games + nba_live_state (scores, clock), nba_player_games (box scores —
-the live pull writes them during games, the nightly job corrects them), fantasy_rosters (owners, DATA.md), the league's
-scoring rules. An NBA team's points use lineup.team_game_score, the same rule as Matchup.
+the live pull writes them during games, the nightly job corrects them), each fantasy week's lineups (owners: the team
+he counted for that week, `_owners`), the league's scoring rules. An NBA team's points use lineup.team_game_score, the same rule as Matchup.
 """
 from datetime import date
 
@@ -44,6 +44,22 @@ def _league(cur, scenario: str) -> dict:
             owner[e["id"]] = team_id
     return {"season": lg["season"], "today": engine.as_of(lg), "weeks": engine.weeks_for_league(cur, lg), "rules": rules,
             "best_mode": {side: rules[side]["week"] == "best_game" for side in ("player", "team")}, "owner": owner}
+
+
+def _owners(cur, scenario: str, L: dict, wk: dict | None) -> dict:
+    """Entity id -> the fantasy team that had him in that fantasy week (commissioner, 2026-12-15: "show the team that
+    had them historically via service time"): the week's lineups Matchup scores from (etch.week_lineups) — locked
+    spots from the lock record, the same as Service Time, even if he's been traded or dropped since; in the week under
+    way, roster players not locked yet. Nobody's lineup that week = no owner (a free agent then, or added after his
+    lock). A week not begun yet, or a day in no fantasy week: today's roster."""
+    if not wk or wk["start"] > L["today"]:
+        return L["owner"]
+    out = {}
+    for (team_id, _), entries in etch_mod.week_lineups(cur, scenario, L["season"], [wk], L["today"]).items():
+        for e in entries:
+            if e["etched"] or e["id"] not in out:  # a locked spot wins
+                out[e["id"]] = team_id
+    return out
 
 
 def _games(cur, season: str, a: date, b: date, game_id: str | None = None) -> list[dict]:
@@ -147,6 +163,7 @@ def view(cur, scenario: str, day: date | None = None) -> dict:
     L = _league(cur, scenario)
     d = day or L["today"]
     wk = week_for(L["weeks"], d)
+    L["owner"] = _owners(cur, scenario, L, wk)
     a, b = (min(d, wk["start"]), max(d, wk["end"])) if wk else (d, d)
     all_games = _games(cur, L["season"], a, b)
     scored, _, states = _score(cur, L, all_games)
@@ -198,6 +215,7 @@ def game(cur, scenario: str, game_id: str) -> dict:
     if not row:
         raise LookupError("no such game")
     wk = week_for(L["weeks"], row["game_date"])
+    L["owner"] = _owners(cur, scenario, L, wk)
     a, b = (wk["start"], wk["end"]) if wk else (row["game_date"], row["game_date"])
     all_games = _games(cur, L["season"], a, b, game_id)
     g = next(x for x in all_games if x["game_id"] == game_id)

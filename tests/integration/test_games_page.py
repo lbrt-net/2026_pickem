@@ -108,3 +108,35 @@ def test_a_live_game_counts_as_it_stands(league):
     assert tm and all(p["pace"] for p in tm)
     assert all(r["pace"] for r in v["day_top"] if r.get("kind") == "nba_team")
     assert all(t["fp"] is not None and t["proj"] for t in games.game(cur, S, "g3")["teams"])
+
+
+def test_owner_is_the_team_that_had_him_that_week(league):
+    """2026-12-15 (commissioner: "show the team that had them historically via service time"): a game's owners are the
+    week's lineups (the lock record = Service Time), not today's roster. pa1 locks into A's week 1 at g1 and is traded
+    to B that day: week 1's games and box scores still show A; his week-2 game shows B."""
+    from backend.fantasy_2026_27 import trades
+    cur = league.cur
+    cur.execute("UPDATE fantasy_drafts SET status = 'complete' WHERE scenario = %s", (S,))
+    league.commit()
+    league.clock(date(2025, 10, 21))                    # g1: AAA and BBB play, pa1 locks into A's week 1, pb2 into B's
+    ids = {}
+    for t in (A, B):
+        cur.execute("SELECT owner_user_id FROM fantasy_teams WHERE id = %s", (t,))
+        ids[t] = {"discord_id": cur.fetchone()["owner_user_id"]}
+    tid = trades.propose(cur, S, ids[A], A, B, ["pa1"], ["pb2"], [])
+    trades.respond(cur, S, ids[B], tid, "accept")
+    trades.decide(cur, S, {"is_admin": True, "discord_id": "admin"}, tid, True)
+    cur.execute("""INSERT INTO nba_games (game_id, season, game_type, game_date, status, home_team, away_team, home_score, away_score)
+                   VALUES ('g4', '2025-26', 'regular', '2025-10-29', 'final', 'AAA', 'CCC', 101, 99)""")
+    cur.execute("""INSERT INTO nba_player_games (game_id, player_id, season, player_name, team, starter, minutes, pts, dreb, ast, fgm, fga)
+                   VALUES ('g4', 'pa1', '2025-26', 'pa1', 'AAA', TRUE, 30, 22, 4, 4, 11, 11)""")
+    league.commit()
+    league.clock(date(2025, 10, 29))                    # week 2 under way; today pa1 is B's, pb2 is A's
+    v = games.view(cur, S, day=date(2025, 10, 23))      # g2: pa1 plays again after the trade, still week 1
+    top = {p["id"]: p for g in v["games"] for t in g["teams"] for p in t["top"]}
+    wk = {r["id"]: r for r in v["week_top"]}
+    assert top["pa1"]["owner"] == A and wk["pa1"]["owner"] == A and wk["pb2"]["owner"] == B
+    box = {p["id"]: p for t in games.game(cur, S, "g1")["teams"] for p in t["players"]}
+    assert box["pa1"]["owner"] == A and box["pb2"]["owner"] == B
+    w2 = games.view(cur, S, day=date(2025, 10, 29))
+    assert {r["id"]: r["owner"] for r in w2["day_top"]}["pa1"] == B
