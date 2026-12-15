@@ -82,7 +82,7 @@ def _score(cur, L: dict, games: list[dict]) -> tuple[dict, dict, dict]:
         if g["home_score"] is not None:
             for t in (g["away_team"], g["home_team"]):
                 ts = team_game_score(cur, rules, g, t, tx.get((g["game_id"], t)), g["status"] == "live", states)
-                teams[t] = {"fp": ts["pts"], "pace": ts["pace"], "cat": ts["breakdown"]}
+                teams[t] = {"fp": ts["pts"], "pace": ts["pace"], "cat": ts["breakdown"], "proj": ts["end"] is not None}
         scored[g["game_id"]] = {"players": rows, "teams": teams}
     return scored, box, states
 
@@ -125,12 +125,12 @@ def _leader(p: dict, g: dict, L: dict, gp: dict) -> dict:
 
 
 def _team_row(t: str, tv: dict | None) -> dict | None:
-    """An NBA team as one of the game's / day's / week's rows (commissioner, 2026-12-14: teams count like players):
-    its fantasy points, or live before the 4th quarter only its pace (Matchup's rule; pace = True, shown in italics)."""
-    v = tv and (tv["fp"] if tv["fp"] is not None else tv["pace"])
-    if v is None:
+    """An NBA team as one of the game's / day's / week's rows (commissioner, 2026-12-14: teams count like players).
+    2026-12-14 (commissioner): not there before the 4th quarter (only a pace then); in the 4th its projected end, in
+    italics (pace = True), until the game is final."""
+    if not tv or tv["fp"] is None:
         return None
-    return {"id": t, "name": t, "team": t, "kind": "nba_team", "fp": round(v, 1), "pace": tv["fp"] is None}
+    return {"id": t, "name": t, "team": t, "kind": "nba_team", "fp": round(tv["fp"], 1), "pace": bool(tv.get("proj"))}
 
 
 def _counts(cur, season: str) -> dict:
@@ -221,7 +221,7 @@ def game(cur, scenario: str, game_id: str) -> dict:
     for side in head["teams"]:
         t = side["team"]
         tv = sc["teams"].get(t, {})
-        side.update(fp=tv.get("fp"), pace=tv.get("pace"), owner=L["owner"].get(t), best=is_best(t) and tv.get("fp") is not None,
+        side.update(fp=tv.get("fp"), pace=tv.get("pace"), proj=bool(tv.get("proj")), owner=L["owner"].get(t), best=is_best(t) and tv.get("fp") is not None,
                     cat=r1(tv["cat"]) if tv.get("cat") else None)
         rows, out = [], []
         for r in box.get(game_id, []):

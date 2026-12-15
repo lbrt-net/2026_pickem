@@ -97,3 +97,14 @@ def test_a_live_game_counts_as_it_stands(league):
     assert all(r["live"] for r in v["day_top"])
     box = games.game(cur, S, "g3")
     assert all(t["fp"] is None and t["pace"] is not None for t in box["teams"])  # before the 4th: pace only, like Matchup
+    # 2026-12-14 (commissioner): no NBA team rows before the 4th quarter — not in a game's top 3, not in the leaders
+    assert not any(p.get("kind") == "nba_team" for t in g["teams"] for p in t["top"])
+    assert not any(r.get("kind") == "nba_team" and r["game_id"] == "g3" for r in v["day_top"] + v["week_top"])
+    # in the 4th: there, at its projected end, in italics (pace = True); the box score marks it projected too
+    cur.execute("UPDATE nba_live_state SET period = 4 WHERE game_id = 'g3'")
+    league.commit()
+    v = games.view(cur, S, day=date(2025, 10, 22))
+    tm = [p for t in v["games"][0]["teams"] for p in t["top"] if p.get("kind") == "nba_team"]
+    assert tm and all(p["pace"] for p in tm)
+    assert all(r["pace"] for r in v["day_top"] if r.get("kind") == "nba_team")
+    assert all(t["fp"] is not None and t["proj"] for t in games.game(cur, S, "g3")["teams"])

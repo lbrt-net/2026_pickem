@@ -52,7 +52,7 @@ function BoxTable({ side, cats, teamCats, teamsById }) {
             <tr className="gb-tm">
               <td className="gb-name"><span className="gb-who"><NbaTeamSquare tricode={side.team} size={26} /><EntityLink id={side.team} name="Team" /></span></td>
               <td className="gb-own"><Owner team={teamsById[side.owner]} /></td>
-              <td className={`gb-fp${side.best && side.owner ? " best" : ""}`}>{side.fp != null ? f1(side.fp) : side.pace != null ? <i>{f1(side.pace)}</i> : ""}</td>
+              <td className={`gb-fp${side.best && side.owner ? " best" : ""}`}>{side.fp != null ? (side.proj ? <i>{f1(side.fp)}</i> : f1(side.fp)) : side.pace != null ? <i>{f1(side.pace)}</i> : ""}</td>
               {teamCats.map(c => <td key={c.id}>{side.cat ? c1(side.cat[c.id]) : ""}</td>)}
               {fill(width - teamCats.length)}
             </tr>
