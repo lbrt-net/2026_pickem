@@ -64,7 +64,7 @@ def main():
     put("results_scenario_live.json", results); put("f3/results.json", results)
     simple = {"teams": ["teams_scenario_live.json", "f3/teams.json"], "players": ["players_scenario_live.json"],
               "players/actual?window=season": ["players_actual_scenario_live_window_season.json"],
-              "draft": ["draft_scenario_live.json"], "transactions": ["transactions_scenario_live.json", "f3/tx.json"]}
+              "draft": ["draft_scenario_live.json"], "players/board?view=proj": ["board_proj_scenario_live.json"], "transactions": ["transactions_scenario_live.json", "f3/tx.json"]}
     jobs = [(p, names) for p, names in simple.items()]
     for w in weeks:
         jobs.append((f"week/all?week={w}", [f"week_all_scenario_live_week_{w}.json", f"f3/wa{w}.json"]))

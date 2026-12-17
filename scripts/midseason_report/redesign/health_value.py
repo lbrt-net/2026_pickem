@@ -1,11 +1,17 @@
 """Value lost to missed games (2026-11-15), for Healthiest roster / Most games missed. Run inside the report work folder.
 
 Every rostered player, IR included. Hindsight, on actuals:
-a player's normal week = his average actual weekly MAX this season over his healthy weeks (played every game; if none,
-any week he played). A week he missed entirely loses all of it; a week he missed part of loses what that week's actual
+a player's normal week = his PROJ MAX (the draft list's number for weeks he plays) counted as PRIOR_WEEKS healthy weeks,
+averaged with his actual weekly MAX in each healthy week this season (played every game). No PROJ MAX: his healthy-week
+average (none: any week he played). A week he missed entirely loses all of it; a week he missed part of loses what that week's actual
 MAX share it costs on average (best of k games instead of n, from his own games).
 """
 import json, os
+
+# 2026-12-17 (commissioner: "he played < 2 games, are we really using his actuals alone w/o a projection weight"):
+# Duren's 3 games gave a 21 normal week from two partial weeks; his PROJ MAX is 36. The projection counts as 3 healthy
+# weeks, the site's 10-game prior (projections.PRIOR_GAMES) at ~3.4 games a week.
+PRIOR_WEEKS = 3
 
 
 def emax(xs, m):
@@ -31,6 +37,10 @@ def compute(work, rep, weeks):
     wk = {w: J(f'week_all_scenario_live_week_{w}.json') for w in weeks}
     logs = lambda i: J(f'logs2/{i}.json')
     RW = rep.get('repl_wk') or {}
+    try:
+        PM = {i: b['max'] for i, b in J('board_proj_scenario_live.json')['players'].items() if b.get('max') is not None}
+    except FileNotFoundError:
+        PM = {}
     out = {}
     for w, d in wk.items():
         for tid, t in d.items():
@@ -63,8 +73,8 @@ def compute(work, rep, weeks):
                 pp = a['players'].setdefault(e['id'], {'id': e['id'], 'name': e['name'], 'missed': 0, 'lost': 0.0, 'weeks_out': 0})
                 pp['missed'] += n - k; pp['lost'] += lost; pp['weeks_out'] += (k == 0)
                 a['missed'] += n - k; a['lost'] += lost
-    # value lost (hindsight on actuals): his normal week = his average actual weekly MAX over his healthy weeks (every game
-    # played; none: any week he played). A fully missed week loses all of it. A partly missed week loses the share of it
+    # value lost (hindsight on actuals): his normal week = PROJ MAX worth PRIOR_WEEKS weeks + his actual weekly MAX in
+    # each healthy week (every game played), averaged; no PROJ MAX = the healthy-week average (none: any week he played). A fully missed week loses all of it. A partly missed week loses the share of it
     # that missing those games costs on average — best of k games instead of n, drawn from his own season's games
     # (2026-11-15: was "normal week minus that week's MAX", which charged ordinary week-to-week swings as injury: Curry
     # missed 3 games and lost 124.5 because his one healthy week was a 77).
@@ -73,7 +83,9 @@ def compute(work, rep, weeks):
         for q in a.get('seq', {}).values():
             full = [x['max'] for x in q['seq'] if x['k'] == x['n'] and x['max'] is not None]
             some = [x['max'] for x in q['seq'] if x['max'] is not None]
-            healthy[q['id']] = max(0.0, sum(full) / len(full) if full else (sum(some) / len(some) if some else 0.0))
+            pm = PM.get(q['id'])
+            if pm is not None: healthy[q['id']] = max(0.0, (PRIOR_WEEKS * pm + sum(full)) / (PRIOR_WEEKS + len(full)))
+            else: healthy[q['id']] = max(0.0, sum(full) / len(full) if full else (sum(some) / len(some) if some else 0.0))
             games[q['id']] = q.pop('_g')
         a['lost'] = 0.0
         for pid, w, mx, n, k in a.pop('_miss', []):

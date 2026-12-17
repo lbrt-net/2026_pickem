@@ -92,7 +92,7 @@ runners = ''.join(
     f'<span class="rn"><b>{T.get(x["id"], {}).get("name", x["id"])}</b></span><span class="rv"><b>{x["missed"]}</b><em>{pts(x["lost"])}</em></span></div>'
     for i, x in ((2, top[1]), (3, top[2])) if x)
 
-css = open(f'{HERE}/sup_base.css').read().replace('family=Bricolage', 'family=Kalam:wght@700&family=Permanent+Marker&family=Caveat+Brush&family=Orbitron:wght@800&family=Knewave&family=Bricolage', 1)
+css = open(f'{HERE}/sup_base.css').read().replace('family=Bricolage', 'family=Kalam:wght@700&family=Permanent+Marker&family=Caveat+Brush&family=Chakra+Petch:wght@700&family=Bricolage', 1)
 css = css.replace('--tc:', '--tc:' + tcol(tid) + ';--x:', 1).replace('--ac:', '--ac:#f2f4f7;--y:', 1)
 css = css.replace('</style>', '''
 .card{background:var(--card)!important;box-shadow:7px 7px 0 0 color-mix(in srgb,var(--tc) 80%,#000)}
@@ -114,7 +114,7 @@ css = css.replace('</style>', '''
 .big b{text-shadow:4px 4px 0 color-mix(in srgb,var(--tc) 85%,#000)}
 .note{display:block;margin-top:8px!important;background:none!important;padding:0!important;color:var(--text)!important;
   font:700 12px Inter!important;letter-spacing:.08em!important;text-transform:uppercase!important}
-.big .mx{background:none!important;padding:0!important;border-radius:0!important;margin-top:14px;font:400 40px/1 Knewave;color:#f87171}
+.big .mx{background:none!important;padding:0!important;border-radius:0!important;margin-top:14px;font:700 40px/1 "Chakra Petch";color:#f87171;text-shadow:0 0 6px rgba(255,77,77,.85),0 0 16px rgba(255,77,77,.45)}
 .wk4{margin:22px 0 12px;padding:16px 18px 6px;background:var(--bg);border-radius:20px}
 .fc{position:relative;display:block;width:72px;height:72px;border-radius:50%;background:var(--tc);overflow:hidden;box-sizing:border-box;
   border:2.5px solid #16181d;box-shadow:3px 3px 0 0 #16181d}
@@ -124,10 +124,10 @@ css = css.replace('</style>', '''
 .lst{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;margin-top:2px;padding-top:8px;border-top:1px dashed var(--line)}
 .lr{display:grid;grid-template-columns:minmax(0,1fr) 30px 46px;gap:10px;align-items:baseline;height:30px;line-height:30px}
 .lr b{font:700 14px Inter;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lr span,.lr em{font-style:normal;text-align:right}.lr span{font:800 17px Orbitron}.lr em{font:400 19px Knewave}
+.lr span,.lr em{font-style:normal;text-align:right}.lr span{font:800 17px "Bricolage Grotesque"}.lr em{font:700 18px "Chakra Petch";text-shadow:0 0 6px rgba(255,77,77,.85),0 0 16px rgba(255,77,77,.45)}
 .lr span{color:var(--text)}.lr em{color:#f87171}
 .mon{display:grid;grid-template-columns:58px minmax(0,1fr) 44px 64px;gap:12px;align-items:center;height:58px}
-.mon .gm,.mon .v{font-style:normal;text-align:right}.mon .gm{font:800 23px Orbitron}.mon .v{font:400 26px Knewave}
+.mon .gm,.mon .v{font-style:normal;text-align:right}.mon .gm{font:800 24px "Bricolage Grotesque"}.mon .v{font:700 26px "Chakra Petch";text-shadow:0 0 6px rgba(255,77,77,.85),0 0 16px rgba(255,77,77,.45)}
 .mon .gm{color:var(--text)}.mon .v{color:#f87171}
 .mon.hd{height:24px;margin-bottom:-4px}.mon.hd i{white-space:nowrap;font:800 10px/1.1 Inter;font-style:normal;letter-spacing:.06em;text-transform:uppercase;text-align:right}
 .mon.ax{height:16px;margin-top:-4px}.wx{display:flex}.wx span{flex:1;text-align:center;font:800 11px Inter;letter-spacing:.04em}
@@ -145,7 +145,7 @@ css = css.replace('</style>', '''
 .none{grid-column:1/-1;align-self:center;text-align:center;font:400 26px "Permanent Marker";padding-top:60px}
 .ru{grid-template-columns:28px 46px 1fr auto}
 .rv{display:grid;grid-template-columns:44px 64px;gap:12px;align-items:baseline;margin-right:10px;text-align:right;font-variant-numeric:tabular-nums}
-.rv b{font:800 17px Orbitron}.rv em{font:400 19px Knewave;font-style:normal;color:#f87171}
+.rv b{font:800 17px "Bricolage Grotesque"}.rv em{font:700 18px "Chakra Petch";text-shadow:0 0 6px rgba(255,77,77,.85),0 0 16px rgba(255,77,77,.45);font-style:normal;color:#f87171}
 </style>''')
 BLOB = '<svg viewBox="0 0 300 70" preserveAspectRatio="none"><path d="M14 18 C30 0 90 6 150 4 C210 2 270 -2 290 16 C304 30 300 50 286 62 C260 74 200 66 150 68 C96 70 36 76 14 62 C-2 50 0 30 14 18Z" fill="var(--tc)" stroke="#fff" stroke-width="6"/></svg>'
 if KIND == 'healthy':  # a heart

@@ -570,9 +570,12 @@ first day. pipeline/extra.py. *Protected by:* none.
 
 **2026-12-17 · Healthiest roster / Most games missed show points lost, and the monitors draw it.** Teams still rank
 by games missed (ties: points lost). The second number is labeled **Est. Points Lost** (commissioner's words), whole points in red with no
-minus ("MAX lost" with decimals read as confusing), in Knewave red brush; games missed in Orbitron, so the two never
-look alike (the plain shared face read as one number): a week he missed entirely costs his average weekly MAX over his healthy weeks, a partly
-missed week the share missing those games costs (unchanged since 2026-11-15). Players on the card are ordered by points
+minus ("MAX lost" with decimals read as confusing), in Chakra Petch (simple, squared) with a red glow like the monitor's red line; games missed stays in the
+card's own Bricolage, so the two read apart without fancy faces (Orbitron / Knewave rejected 2026-12-17): a week he missed entirely costs his normal week, a partly missed week the share missing
+those games costs. Normal week (changed 2026-12-17, commissioner: "he played < 2 games, are we really using his actuals
+alone w/o a projection weight"): his PROJ MAX (the draft list's number, players/board) counted as 3 healthy weeks (the
+site's 10-game prior), averaged with his actual weekly MAX in each healthy week. Duren (3 games all season) went from
+a 21 normal week / 152 lost to 36 / 261; Curry (two healthy weeks, 77 and 55) from 66 / 231 to 49 / 170. Players on the card are ordered by points
 lost. Each heart monitor pulses green at his weekly MAX; a week he missed any game adds a red beat as tall as the points
 that week lost, so a week out (red flatline + full-size red beat) outweighs a game missed here and there (a small red
 blip), as asked on 2026-11-15. redesign/sup_health.py, health_value.py. *Protected by:* none.
