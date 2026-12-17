@@ -24,6 +24,8 @@ The plan of attack, decisions made, and decisions still open. Update this file a
    states. Does tab active / inactive matter?
 4. Minor bug fixes / enhancements in the mid-season report.
 
+Rules page cleanup (2026-12-17, commissioner): IR and Trades get their own sections (IR weeks, coming off, no trades; propose → they make their own roster legal → commissioner), prize pool from the live pot with weekly ties split, drops exclude IR-locked players, schedule reads "balanced: …" not the setting name. Trades: nobody on IR can be traded; weekly prize ties split (DECISIONS "Trades", "Prize pool").
+
 Trades page visual update (2026-12-14, commissioner picked the "arena" look): every trade is one tile in the two
 teams' colors with a status slash, players on name plates with their numbers as of the trade, dead offers folded,
 setup tests hidden (DECISIONS "Trades", 2026-12-14).
@@ -335,7 +337,7 @@ Order: engineering foundation first (so nothing silently breaks), then the seaso
 - [ ] Graphical consistency across every page.
 - [ ] Roster page upgrade (design first).
 - [ ] Free-agent advisor on the Roster page (teams 3.5+ games behind only) — after the Roster redesign; rules in DECISIONS.md 2026-10-11.
-- [x] IR (2026-10-09): league setting (default 1), extra spot, red/yellow dot + confirm, locked 4 weeks — see DECISIONS.md. Trades — maybe.
+- [x] IR (2026-10-09): league setting (default 1), extra spot, red/yellow dot + confirm, locked 4 weeks — see DECISIONS.md. Trades: a player on IR can't be traded (2026-12-17).
 - [ ] Matchup page review.
 - [ ] Matchup: view any team's matchup (pick a matchup), not just your own — separate from the All teams view.
 - [ ] Power levels: a list of features to hide / strip back / lock behind higher permission (no "are you sure" safeguards).

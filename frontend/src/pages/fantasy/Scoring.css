@@ -94,6 +94,12 @@
   .ru-grid, .ru-grid.wide { grid-template-columns: 1fr; }
   .ru-rows div { grid-template-columns: 1fr; gap: 2px; }
   .ru-strip, .ru-flow, .ru-week { flex-wrap: wrap; }
+}
+@media (max-width: 600px) {  /* phone: flow steps stack, the arrow points down */
+  .ru-flow { flex-direction: column; }
+  .ru-flow .ru-arrow { justify-content: center; padding: 0; transform: rotate(90deg); }
+}
+@media (max-width: 900px) {
   .ru-calc { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
@@ -103,6 +109,7 @@
 .ru-card.teams { border-top: 3px solid var(--pos-tm); }
 .ru-wk { background: color-mix(in srgb, var(--accent) 22%, var(--surface-3)); }
 .ru-step.wait { background: color-mix(in srgb, var(--accent) 12%, var(--surface-2)); }
+.ru-step.ir { background: color-mix(in srgb, var(--accent-red) 10%, var(--surface-2)); border: 1px dashed color-mix(in srgb, var(--accent-red) 45%, transparent); }
 .ru-m span.bye { background: color-mix(in srgb, var(--accent) 16%, var(--surface-2)); font-weight: 700; }
 .ru-more summary { cursor: pointer; list-style: none; gap: 8px; }
 .ru-more summary::-webkit-details-marker { display: none; }

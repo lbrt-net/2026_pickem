@@ -13,6 +13,7 @@ import "./Winnings.css";
 // Winnings (redone 2026-11-25): the pot as a bar of every prize (won ones in the winner's color), a tracker of what each
 // team has won against its buy-in so far, prorated (its share of the prizes won so far), the week-by-week prizes as tiles, then the playoff prizes. Numbers from GET /winnings
 // (winnings.py). The commissioner marks who's in and the extras in a Commissioner panel at the bottom.
+// No tiebreaker for a week's prize (2026-12-17): teams tied for the top score split it — r.winners holds each one's share.
 
 const $ = v => `$${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const $2 = v => `$${Number(v || 0).toFixed(2)}`;
@@ -20,6 +21,7 @@ const $2 = v => `$${Number(v || 0).toFixed(2)}`;
 const net = v => (Math.abs(v) < 0.005 ? "$0.00" : `${v > 0 ? "+" : "−"}${$2(Math.abs(v))}`);
 const PLACES = ["Champion", "Runner-up", "3rd place"];
 const plain = { color: "inherit", textDecoration: "none" };
+const winnersOf = r => r.winners || (r.winner ? [{ ...r.winner, amount: r.amount }] : []);
 
 const SHIELD = (
   <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
@@ -32,13 +34,14 @@ const SHIELD = (
 function PotBar({ rows, byId, pool }) {
   return (
     <div className="wn-pot" role="img" aria-label="Prize pool">
-      {rows.map((r, i) => {
-        const t = r.winner && byId[r.winner.team];
-        return (
-          <span key={i} className={`wn-seg ${r.kind} ${r.status}${t ? " won" : ""}`}
-            style={{ flexGrow: r.amount / pool, ...(t ? { "--tc": t.color } : {}) }}
-            title={`${r.kind === "week" ? r.label : PLACES[i - rows.filter(x => x.kind === "week").length]} · ${$(r.amount)}${t ? ` · ${t.name}` : ""}`} />
-        );
+      {rows.flatMap((r, i) => {
+        const label = r.kind === "week" ? r.label : PLACES[i - rows.filter(x => x.kind === "week").length];
+        const ws = winnersOf(r).filter(x => byId[x.team]);
+        if (!ws.length) return [<span key={i} className={`wn-seg ${r.kind} ${r.status}`} style={{ flexGrow: r.amount / pool }} title={`${label} · ${$(r.amount)}`} />];
+        return ws.map(x => (  // a split week: one block per team, sized by its share
+          <span key={`${i}-${x.team}`} className={`wn-seg ${r.kind} ${r.status} won`} style={{ flexGrow: x.amount / pool, "--tc": byId[x.team].color }}
+            title={`${label} · ${$(x.amount)} · ${byId[x.team].name}`} />
+        ));
       })}
     </div>
   );
@@ -46,7 +49,7 @@ function PotBar({ rows, byId, pool }) {
 
 function Tracker({ teams, rows, share }) {
   const wins = {};
-  rows.forEach(r => { if (r.winner) (wins[r.winner.team] ||= []).push(r); });
+  rows.forEach(r => winnersOf(r).forEach(x => (wins[x.team] ||= []).push({ ...r, amount: x.amount })));
   const list = teams.map(t => {
     const won = (wins[t.id] || []).reduce((s, r) => s + r.amount, 0);
     return { t, won, n: t.paid ? won - share : null, rows: wins[t.id] || [] };
@@ -86,13 +89,18 @@ function Weeks({ rows, byId }) {
   return (
     <div className="wn-weeks">
       {rows.filter(r => r.kind === "week").map(r => {
-        const t = r.winner && byId[r.winner.team];
+        const ws = winnersOf(r).filter(x => byId[x.team]);
+        const t = ws[0] && byId[ws[0].team], t2 = ws[1] && byId[ws[1].team];
         return (
-          <div key={r.week} className={`wn-wk ${r.status}${t ? " won" : ""}`} style={t ? { "--tc": t.color, "--ti": textOnColor(t.color) } : undefined}>
+          <div key={r.week} className={`wn-wk ${r.status}${t ? " won" : ""}${t2 ? " tie" : ""}`}
+            style={t ? { "--tc": t.color, "--ti": textOnColor(t.color), ...(t2 ? { "--tc2": t2.color } : {}) } : undefined}>
             <div className="wn-wk-top"><b>Wk {r.week}</b><span className="wn-wk-amt">{$(r.amount)}</span></div>
             <span className="wn-wk-dt">{range(r.start, r.end)}</span>
             {t
-              ? <div className="wn-wk-win"><TeamIcon team={t} size={24} /><span className="wn-wk-nm">{t.name}<small>{r.winner.score.toFixed(1)}</small></span></div>
+              ? ws.map(x => (
+                <div key={x.team} className="wn-wk-win"><TeamIcon team={byId[x.team]} size={24} />
+                  <span className="wn-wk-nm">{byId[x.team].name}<small>{x.score.toFixed(1)}{t2 ? ` · ${$2(x.amount)}` : ""}</small></span></div>
+              ))
               : <div className="wn-wk-win open">{r.status === "in_progress" ? "This week" : r.status === "final" ? "No paid team" : ""}</div>}
           </div>
         );

@@ -48,6 +48,8 @@
 .wn-wk { display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 10px 12px; min-height: 96px; border-radius: 8px;
   background: var(--slot-empty); border: 1px dashed var(--slot-empty-edge); }
 .wn-wk.won { background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 38%, var(--surface-2)), var(--surface-2) 75%); border: 1px solid color-mix(in srgb, var(--tc) 55%, var(--border)); box-shadow: inset 4px 0 0 var(--tc); }
+.wn-wk.won.tie { background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 38%, var(--surface-2)), color-mix(in srgb, var(--tc2) 38%, var(--surface-2))); }
+.wn-wk.won.tie .wn-wk-win + .wn-wk-win { margin-top: 0; }
 .wn-wk.in_progress { border: 1px solid var(--accent-green); background: color-mix(in srgb, var(--accent-green) 10%, var(--surface-2)); }
 .wn-wk-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .wn-wk-top b { font: 700 13px var(--font-body); text-transform: uppercase; letter-spacing: var(--ls-label); }

@@ -1,10 +1,12 @@
 """Trades (commissioner, 2026-10-17) — the only way players change teams between two fantasy teams.
 
 - A team proposes: players it gives, players it gets, and any of its own players it drops so its roster stays legal.
-- The other team accepts (choosing its own drops, if it needs any), declines, or counters (its own offer back). The proposer can cancel until approved.
+  Its offer can leave the other team over the limit (a 2-for-1): who they drop is theirs to pick, not the proposer's.
+- The other team accepts (only once its own roster after the trade is legal: its drops, chosen by it), declines, or
+  counters (its own offer back). The proposer can cancel until approved.
 - Accepted trades wait for the commissioner: Approve applies it (both rosters re-checked first against who's on them
   now), Reject ends it.
-- Drops in a trade happen only when it's approved. IR-locked players can't be traded until his last IR week.
+- Drops in a trade happen only when it's approved. A player on IR can't be traded (commissioner, 2026-12-17).
 - Legal = the same rule as an add/drop checkout (transactions.py): not over the league's spot count and every player
   has a spot he's eligible for; and (commissioner, 2026-12-17) each team keeps at least one G, F, C and TM after the
   trade, so it can fill every starting spot. Everyone in the league sees every trade.
@@ -58,8 +60,8 @@ def _has(after, slots):
 
 def _side(cur, scenario, slots, roster, out_ids, in_ids, drops):
     """One team's roster after sending out_ids, receiving in_ids and dropping drops: (seat or None, error, problem, after).
-    problem: "who" (a player can't go: gone, IR-locked, twice), "short" (no G / F / C / TM left), "over" (too many or
-    doesn't fit; the team's own drops fix it)."""
+    problem: "who" (a player can't go: gone, on IR, IR-locked drop, twice), "short" (no G / F / C / TM left), "over"
+    (too many or doesn't fit; the team's own drops fix it)."""
     mine = {e["id"]: e for e in roster}
     gone = set(out_ids) | set(drops)
     kept = [e for e in roster if e["id"] not in gone and e["slot"] != "IR"]
@@ -69,16 +71,20 @@ def _side(cur, scenario, slots, roster, out_ids, in_ids, drops):
     for i in list(out_ids) + list(drops):
         if i not in mine:
             return None, "a player in this trade is no longer on that team", "who", after
-    # IR (commissioner, 2026-10-17): a player locked on IR through week N can't be traded or dropped until the next
-    # roster lock is the week he's free, i.e. from week N on (locked through week 4: not in week 1; yes once week 4 is under way)
+    # IR (commissioner, 2026-12-17): a player on IR can't be traded at all — he has to come off IR first (was: tradeable
+    # once his IR weeks were up). A trade can't seat anyone on IR, so his IR spot would sit empty on one side.
+    for i in out_ids:
+        if mine[i]["slot"] == "IR":
+            return None, f"{mine[i]['name']} is on IR — players on IR can't be traded", "who", after
+    # a drop in the trade follows the drop rule (2026-10-11): locked on IR through week N → droppable from week N on
     week_now = None
-    for i in list(out_ids) + list(drops):
+    for i in drops:
         e = mine[i]
         if e["slot"] == "IR" and e.get("ir_until") is not None:
             from .lineup import ir_lock_week
             week_now = ir_lock_week(cur, scenario) if week_now is None else week_now
             if week_now < e["ir_until"]:
-                return None, f"{e['name']} is locked on IR through Week {e['ir_until']} — tradeable from Week {e['ir_until']}", "who", after
+                return None, f"{e['name']} is locked on IR through Week {e['ir_until']}", "who", after
     if set(out_ids) & set(drops):
         return None, "the same player is both traded and dropped", "who", after
     if len(new) != len(in_ids):

@@ -7,20 +7,23 @@ import { GLOSSARY } from "../../components/fantasy/glossary";
 import { API } from "../../utils/helpers";
 import "./Scoring.css";
 
-// Prize pool (commissioner, 2026-10-11): $25 optional buy-in, ~$175; $5 per regular-season week's top score, the
-// rest to the playoffs 60/30/10 rounded to $5 — hard-coded here (not a league setting).
-// Rules (sidebar "Rules", /scoring): the detailed reference, design "Rules v2" on the canvas. Numbered sections in the
-// order of the group summary (draft, your week, lineup, scoring, moves, season, prizes, glossary)
-// with an "On this page" index. Every number comes from the league: GET /scoring (player + NBA team rules; the
-// calculator is scored by POST /scoring/preview, the same server code as real games) and GET /league/settings
-// (spots, IR, weeks, playoffs, draft, plus `constants`: lock minutes, waiver days, IR lock weeks, warm-up). Only the
-// week example's three game scores are made up — they show the idea, not a rule.
+// Rules (sidebar "Rules", /scoring): the detailed reference, design "Rules v2" on the canvas. Numbered sections (draft,
+// your week, lineups, IR, scoring, moves, trades, season, prizes, glossary) with an "On this page" index. Every number
+// comes from the league: GET /scoring (player + NBA team rules; the calculator is scored by POST /scoring/preview, the
+// same server code as real games), GET /league/settings (spots, IR, weeks, playoffs, draft, plus `constants`: lock
+// minutes, waiver days, IR lock weeks, warm-up) and GET /winnings (the pot and each prize, as the Winnings page shows
+// them). Only the week example's three game scores are made up — they show the idea, not a rule.
+// 2026-12-17 (commissioner: "clean up the rules page and add details that have been lost over time"): IR and Trades got
+// their own sections (from DECISIONS.md: IR 2026-10-09/10-11/10-27/11-25, Trades 2026-10-17/12-17), the prize pool reads
+// the live pot (was a hard-coded ~$175) and says weekly ties split, drops say IR-locked players can't go.
 
 const INPUTS = [
   ["pts", "PTS"], ["fgm", "FGM"], ["fga", "FGA"], ["fg3m", "3PM"], ["ftm", "FTM"], ["fta", "FTA"], ["oreb", "OREB"],
   ["dreb", "DREB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tov", "TO"], ["blkd", "BLKD"], ["clutch_pts", "Clutch"],
 ];
-const SECTIONS = [["draft", "Draft"], ["week", "Your week"], ["lineups", "Lineups & locks"], ["scoring", "Scoring"], ["moves", "Adds, drops & waivers"], ["season", "Season & playoffs"], ["prizes", "Prize pool"], ["glossary", "Glossary"]];
+const SECTIONS = [["draft", "Draft"], ["week", "Your week"], ["lineups", "Lineups & locks"], ["ir", "IR"], ["scoring", "Scoring"], ["moves", "Adds, drops & waivers"], ["trades", "Trades"], ["season", "Season & playoffs"], ["prizes", "Prize pool"], ["glossary", "Glossary"]];
+const SCHEDULES = { balanced: "balanced: every team's opponents average about the same strength (each manager's win % over the last 3 seasons)", round_robin: "round robin: everyone plays everyone, then again" };
+const PLACES = ["1st", "2nd", "3rd", "4th", "5th"];
 const SPOT_ORDER = ["G", "F", "C", "TEAM", "FLEX", "BENCH"];
 const SPOT = { G: ["G", "guard"], F: ["F", "forward"], C: ["C", "center"], TEAM: ["TM", "NBA team"], FLEX: ["FLX", "anyone"], BENCH: ["Bench", "doesn't score"] };
 const TYPE_NAMES = { snake: "Snake", snake_3rr: "Snake, 3rd-round reversal", linear: "Same order every round", auction: "Auction" };
@@ -81,6 +84,7 @@ export default function Scoring() {
   const [scenario] = useFantasyScenario();
   const rules = useFantasyApi("scoring");
   const league = useFantasyApi("league/settings");
+  const pot = useFantasyApi("winnings");
   const [line, setLine] = useState({ pts: 28, fgm: 10, fga: 20, fg3m: 3, ftm: 5, fta: 6, oreb: 2, dreb: 7, ast: 6, stl: 2, blk: 1, tov: 3, blkd: 1, clutch_pts: 4 });
   const [result, setResult] = useState(null);
   const [here, setHere] = useState("draft");
@@ -101,7 +105,7 @@ export default function Scoring() {
     }, { rootMargin: "-20% 0px -70% 0px" });
     SECTIONS.forEach(([id]) => { const el = document.getElementById(id); if (el) io.observe(el); });
     return () => io.disconnect();
-  }, [rules, league]);
+  }, [rules, league, pot]);
 
   const s = league?.settings;
   const k = league?.constants || {};
@@ -134,6 +138,12 @@ export default function Scoring() {
   const byeSeed = label => byes > 0 && /^Seed \d+$/.test(label) && Number(label.slice(5)) <= byes;
   const months = weeks.map((w, i) => (i === 0 ? MD(w.start) : MON(w.start) !== MON(weeks[i - 1].start) ? MON(w.start) : ""));
   const cols = weeks.reduce((a, w) => a + (w.calendar_weeks || 1), 0);
+  const irWeeks = k.ir_lock_weeks ?? 4;
+  const money = v => `$${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  const prize = pot?.actual;
+  const weekly = prize?.rows.find(r => r.kind === "week");
+  const playoffPrizes = (prize?.rows || []).filter(r => r.kind === "playoff");
+  const paidIn = (pot?.teams || []).filter(t => t.paid).length;
 
   return (
     <FantasyShell title="Rules">
@@ -171,6 +181,7 @@ export default function Scoring() {
                 ["NBA team (TM)", team.week === "best_game" ? "Its best game of the week, scored with the NBA team rules below." : "Its games that week added up, scored with the NBA team rules below."],
                 ["Your score", "Every starting spot added up. Bench and IR don't count."],
                 ["Matchup", "Higher score wins the week. A tie is half a win."],
+                ["NBA trades", "He's on his new NBA team as soon as a box score lists him for it. His games that week for both teams count."],
               ]} />
             </div>
           </Section>
@@ -187,9 +198,31 @@ export default function Scoring() {
                 <Rows rows={[
                   ["Who fits", "G / F / C: a player listed at that position. TM: an NBA team. FLX: any player or NBA team. Bench: anyone."],
                   s.roster_slots.BENCH > 0 && ["Bench", `${s.roster_slots.BENCH === 1 ? "1 roster spot that doesn't" : `${s.roster_slots.BENCH} roster spots that don't`} score for you.`],
-                  ["Locks", `Each player locks ${k.lock_minutes ?? 5} minutes before his NBA team's first game of the week. Locked players can't change spots until next week.`],
-                  ["Drops", "Anyone, any time, locked or not. Dropped after his lock, he still counts for you that week."],
-                  s.ir_slots > 0 && ["IR", `${s.ir_slots === 1 ? "An emergency slot" : `${s.ir_slots} emergency slots`} to stash an injured player (Out or Day-to-Day). He's locked there for ${k.ir_lock_weeks ?? 4} weeks, counting this week if he hasn't played yet: no moves, no drop. Doesn't score.`],
+                  ["Locks", `Each player locks ${k.lock_minutes ?? 5} minutes before his NBA team's first game of the week. Locked players can't change spots until next week. A spot with nobody in it, or whose player has no game that week, locks when the week's last NBA team plays its first game.`],
+                  ["Adds", "His first game this week hasn't started: he takes an open spot he fits this week. It has: he starts next week."],
+                  ["Drops", "Anyone, any time, locked or not, except a player locked on IR. Dropped after his lock, he still counts for you that week."],
+                ]} />
+              </div>
+            )}
+          </Section>
+
+          <Section id="ir" n={4} title="IR">
+            {s && s.ir_slots > 0 && (
+              <div className="ru-card">
+                <div className="ru-flow">
+                  <div className="ru-step"><span className="k">Goes on</span><b>Out or Day-to-Day</b>A red or yellow dot on ESPN's injury report. You confirm first.</div>
+                  <div className="ru-step ir"><span className="k">Locked</span><b>{plural(irWeeks, "week")}</b>No moves, no drop, no trade.</div>
+                  <span className="ru-arrow" aria-hidden="true">→</span>
+                  <div className="ru-step"><span className="k">Comes off</span><b>His last IR week</b>Once it's under way, move him or drop him for next week.</div>
+                </div>
+                <Rows rows={[
+                  ["Spot", `${s.ir_slots === 1 ? "1 IR spot" : `${s.ir_slots} IR spots`} on top of your ${spots.length} roster spots. IR doesn't count toward them and never scores.`],
+                  ["Who", "Players only, not NBA teams: Out, Out for Season or Day-to-Day."],
+                  ["The weeks", `Moved before his lock this week: this week and the next ${irWeeks - 1} (moved in Week 2 → Weeks 2–${irWeeks + 1}). After his lock: the next ${irWeeks} (Weeks 3–${irWeeks + 2}). Before the season: Weeks 1–${irWeeks}.`],
+                  ["Looking ahead", "Viewing a later week doesn't free him sooner. His last IR week stays IR."],
+                  ["After", "He can stay on IR. If he's still there when his week locks, he's locked there that week like any spot."],
+                  ["Swap", "To put someone else on IR, swap him with the player there, once that player is free."],
+                  ["Trades", "Players on IR can't be traded."],
                 ]} />
               </div>
             )}
@@ -205,7 +238,7 @@ export default function Scoring() {
             )}
           </Section>
 
-          <Section id="scoring" n={4} title="Scoring">
+          <Section id="scoring" n={5} title="Scoring">
             <div className="ru-grid">
               <div className="ru-card players">
                 <div className="ru-sub">Points per stat · players</div>
@@ -248,7 +281,7 @@ export default function Scoring() {
             </details>
           </Section>
 
-          <Section id="moves" n={5} title="Adds, drops & waivers">
+          <Section id="moves" n={6} title="Adds, drops & waivers">
             <div className="ru-card">
               <div className="ru-flow">
                 <div className="ru-step"><span className="k">Free agent</span><b>Add him now</b>Instant. Your roster has to fit after the move.</div>
@@ -258,13 +291,35 @@ export default function Scoring() {
               </div>
               <Rows rows={[
                 ["Claim order", "Resets each scoring period at its first lock (a 2-week playoff round once) to reverse standings as they stood then: lowest win % first, then fewest points. Win a claim and you go to the back of the line until the next reset."],
+                ["Claims", "A claim can name a player to drop if it wins. A claim that stops working (that player leaves your roster, or there's no room) is cancelled right away."],
                 ["Not a real drop", "Added and dropped before he locked into anyone's lineup since you got him: straight back to free agent, no waivers. Traded for a player who's locked on his old team this week? Dropping him is a real drop."],
                 ["Opens", "After the draft."],
               ]} />
             </div>
           </Section>
 
-          <Section id="season" n={6} title="Season & playoffs">
+          <Section id="trades" n={7} title="Trades">
+            <div className="ru-card">
+              <div className="ru-flow">
+                <div className="ru-step"><span className="k">You propose</span><b>Send trade proposal</b>Players you send, players you get, and your own drops if you need room.</div>
+                <div className="ru-step wait"><span className="k">They answer</span><b>Accept, send back or decline</b>They can accept only once their own roster after the trade is legal.</div>
+                <span className="ru-arrow" aria-hidden="true">→</span>
+                <div className="ru-step"><span className="k">Commissioner</span><b>Approves</b>Nothing moves until then. Both rosters are checked again.</div>
+              </div>
+              <Rows rows={[
+                s && ["Legal roster", `After the trade, each team has at most ${spots.length} players (IR doesn't count), everyone fits a spot, and at least one ${["G", "F", "C", "TEAM"].filter(t => s.roster_slots[t]).map(t => SPOT[t][0]).join(", ").replace(/, ([^,]*)$/, " and $1")}.`],
+                ["Their drops", "Theirs to pick, never yours. A 2-for-1 can be sent; they make room before they can accept."],
+                ["IR", "Players on IR can't be traded."],
+                ["Drops", "A trade's drops happen when it's approved, and go on waivers."],
+                ["This week", "A player already locked this week counts for his old team this week, and for his new team from next week."],
+                ["Cancel", "You can cancel your offer until the commissioner approves it."],
+                ["Who sees", "Everyone sees every trade (League trades)."],
+                ["Opens", "After the draft."],
+              ]} />
+            </div>
+          </Section>
+
+          <Section id="season" n={8} title="Season & playoffs">
             {s && (
               <>
                 <div className="ru-card">
@@ -281,7 +336,7 @@ export default function Scoring() {
                     {weeks.map((w, i) => <span key={w.week} style={{ gridColumn: `span ${w.calendar_weeks || 1}` }}>{months[i]}</span>)}
                   </div>
                   <Rows rows={[
-                    ["Regular season", `${plural(regular.length, "week")}, ${s.matchup_schedule === "round_robin" ? "round robin: everyone plays everyone, then again" : s.matchup_schedule}. ${s.cutoff_days ? `Ends ${s.cutoff_days} days before the NBA's does.` : "Runs to the NBA's last week."}`],
+                    ["Regular season", `${plural(regular.length, "week")}, ${SCHEDULES[s.matchup_schedule] || s.matchup_schedule}. ${s.cutoff_days ? `Ends ${s.cutoff_days} days before the NBA's does.` : "Runs to the NBA's last week."}`],
                     ["Standings", "By win % (a tie counts as half a win). A matchup counts as soon as neither side has a game left. Ties broken by: head-to-head (only if every tied team has played every other), then points scored per week, then fewest points allowed per week, then who paid in first (the commissioner pays last)."],
                     s.fuse_all_star && allStar && ["All-Star break", `Joined with the week after it into one ${allStar.calendar_weeks}-week matchup. ${playerBest ? "Still one best game." : ""}`],
                     s.playoff_rounds.some(r => r.weeks > 1) && ["Two-week rounds", "Played in legs: each week is its own week, with its own lineup and best game. The legs add up."],
@@ -303,17 +358,20 @@ export default function Scoring() {
             )}
           </Section>
 
-          <Section id="prizes" n={7} title="Prize pool">
-            <div className="ru-card">
-              <Rows rows={[
-                ["Buy-in", "$25 a person, optional. About $175 in the pot."],
-                ["Weekly high score", `$5 to the top score each regular-season week (${plural(regular.length, "week")}, $${5 * regular.length}).`],
-                ["Playoffs", `The rest, $${175 - 5 * regular.length}: 1st $50 · 2nd $25 · 3rd $10.`],
-              ]} />
-            </div>
+          <Section id="prizes" n={9} title="Prize pool">
+            {prize && (
+              <div className="ru-card">
+                <Rows rows={[
+                  ["Buy-in", `${money(pot.settings.buy_in)} a person, optional. ${paidIn} paid in: ${money(prize.pool)} in the pot.`],
+                  ["Who collects", "Only teams that paid in."],
+                  weekly && ["Weekly high score", `${money(weekly.amount)} to the top score each regular-season week (${plural(pot.regular_weeks, "week")}, ${money(prize.regular)}). Ties aren't broken: teams tied for the top score split it.`],
+                  ["Playoffs", `The rest, ${money(prize.playoff)}: ${playoffPrizes.map((r, i) => `${PLACES[i] || `${i + 1}th`} ${money(r.amount)}`).join(" · ")}.`],
+                ]} />
+              </div>
+            )}
           </Section>
 
-          <Section id="glossary" n={8} title="Glossary">
+          <Section id="glossary" n={10} title="Glossary">
             <div className="ru-card"><Rows rows={glossary} /></div>
           </Section>
         </div>

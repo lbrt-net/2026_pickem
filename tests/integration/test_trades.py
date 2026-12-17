@@ -102,12 +102,38 @@ def test_counter(league):
     trades.propose(cur, S, owner(cur, B), B, A, ["pb2"], ["pa1"], [])                  # the counter itself
 
 
-def test_ir_locked_player_not_tradeable(league):
+def test_player_on_ir_not_tradeable(league):
+    """Commissioner 2026-12-17: nobody on IR can be traded, his IR weeks up or not (was: tradeable once they were)."""
     cur = league.cur
     done_draft(cur)
     cur.execute("UPDATE fantasy_rosters SET slot = 'IR', ir_until = 4 WHERE scenario = %s AND player_id = 'pb1'", (S,))
-    with pytest.raises(ValueError, match="locked on IR"):
-        trades.propose(cur, S, owner(cur, A), A, B, ["pb1"], ["pa2"], [])               # week 1: locked through week 4
+    with pytest.raises(ValueError, match="your roster after the trade: Beta One is on IR"):
+        trades.propose(cur, S, owner(cur, A), A, B, ["pb1"], ["pa2"], [])               # locked through week 4
+    cur.execute("UPDATE fantasy_rosters SET ir_until = 1 WHERE scenario = %s AND player_id = 'pb1'", (S,))
+    with pytest.raises(ValueError, match="Beta One is on IR"):
+        trades.propose(cur, S, owner(cur, A), A, B, ["pb1"], ["pa2"], [])               # IR weeks up, still on IR
+    bench(cur, B, "pc1")
+    with pytest.raises(ValueError, match="their roster after the trade: Beta One is on IR"):
+        trades.propose(cur, S, owner(cur, B), B, A, ["pc1"], ["pb1"], [])               # asking for him: same
+    r = trades.check(cur, S, B, A, ["pc1"], ["pb1"], ())
+    assert r["to"]["problem"] == "who"
+
+
+def test_their_drops_are_theirs_to_pick(league):
+    """Commissioner 2026-12-17: a 2-for-1 can be sent without the proposer picking the other team's drops; the other
+    team can't accept until its own roster after the trade is legal (its drops)."""
+    cur = league.cur
+    done_draft(cur)
+    bench(cur, A, "xg")
+    bench(cur, B, "pc1")                                                                 # both at 4 of 4
+    tid = trades.propose(cur, S, owner(cur, A), A, B, ["pa1", "xg"], ["pb2"], [])       # B ends up with 5
+    with pytest.raises(ValueError, match="your roster after the trade"):
+        trades.respond(cur, S, owner(cur, B), tid, "accept")                          # no drops: refused
+    cur.execute("SELECT status FROM fantasy_trades WHERE id = %s", (tid,))
+    assert cur.fetchone()["status"] == "proposed"
+    trades.respond(cur, S, owner(cur, B), tid, "accept", ["pc1"])                     # B picks its own drop
+    trades.decide(cur, S, ADMIN, tid, True)
+    assert team_of(cur, "pc1") is None and team_of(cur, "pa1")[0] == B and team_of(cur, "pb2")[0] == A
 
 
 def test_drops_only_on_approval(league):

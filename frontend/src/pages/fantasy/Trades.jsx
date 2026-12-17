@@ -16,7 +16,9 @@ import "./Trades.css";
 
 // Trades (2026-10-17; backend trades.py): the only way players move between two teams. Propose → the other team
 // accepts (with any drops it needs), declines or counters → the commissioner approves. Both rosters must end up legal
-// at every step (the server checks). Everyone sees every trade.
+// at every step (the server checks). A 2-for-1 can be sent; the other team picks its own drops and can't accept until
+// its roster works (2026-12-17). Players on IR can't be traded (2026-12-17): their rows can't be picked. Everyone sees
+// every trade.
 // Layout: the deal builder is two rosters face to face (yours | theirs); tapping a player puts him in the deal strip
 // under them. Every trade, open or over, is the same graphic (2026-12-14): one team's side | the status | the other's.
 // Two tabs (2026-12-17): Make a trade (offers, the builder, trades waiting on the commissioner) | League trades
@@ -73,13 +75,14 @@ function TeamList({ teams, on, onPick, menu = false }) {
 }
 
 // One roster, every player a button: tap to put him in (or take him out of) the deal. MAX / AVG = this season.
+// IR rows can't be picked: nobody on IR is traded, and dropping him frees no spot (IR doesn't count).
 function Roster({ roster, chosen, onToggle, locked = [], nums }) {
   if (!roster?.length) return <p className="tr-empty">No players.</p>;
   return (
     <div className="tr-roster" role="table">
       <div className="tr-row tr-hrow" role="row"><span /><span /><span /><span className="n">MAX</span><span className="n">AVG</span></div>
       {roster.map(e => {
-        const on = chosen.includes(e.id), off = locked.includes(e.id), n = nums?.[e.id];
+        const on = chosen.includes(e.id), off = locked.includes(e.id) || e.slot === "IR", n = nums?.[e.id];
         return (
           <button key={e.id} type="button" className={`tr-row${on ? " on" : ""}`} disabled={off} aria-pressed={on} onClick={() => onToggle(e.id)}>
             <span className="tr-slot">{SLOT[e.slot] || e.slot}</span>

@@ -238,7 +238,7 @@ opposite: two calendar weeks fused into ONE week (one best game). *Checks: tests
 week → this week + the next 3 (week 2 → weeks 2–5); after it → the next 4 (3–6). Service Time shows the IR weeks the
 moment he moves, before each one locks. Banchero (moved before his week 2 lock under the old count) corrected 6 → 5;
 the other IR players were already right (preseason → 1–4; Duren, Missi after their week 1 lock → 2–5). Commissioner
-fix: `POST /fantasy/2026_27/admin/ir/{player}/through/{week}`. After his IR weeks, a player still on IR when his week locks is locked there for that week like any spot (lock record; no move for that week). *Checks: tests/integration/test_ir.py.* **Trades: maybe.** *IR count and Service Time: `test_ir.py::test_ir_after_this_weeks_lock_is_the_next_4_weeks`, `::test_service_time_shows_ir_weeks_right_away`, `::test_after_ir_ends_staying_on_ir_locks_like_any_spot`.*
+fix: `POST /fantasy/2026_27/admin/ir/{player}/through/{week}`. After his IR weeks, a player still on IR when his week locks is locked there for that week like any spot (lock record; no move for that week). *Checks: tests/integration/test_ir.py.* **Trades (2026-12-17, commissioner): a player on IR can't be traded** — see Trades. *IR count and Service Time: `test_ir.py::test_ir_after_this_weeks_lock_is_the_next_4_weeks`, `::test_service_time_shows_ir_weeks_right_away`, `::test_after_ir_ends_staying_on_ir_locks_like_any_spot`.*
 
 **2026-10-09 · Players traded mid-season showing their old NBA team until they play for the new one is fine.**
 **2026-12-13 · Replaced:** he's on his new team as soon as a box score lists him for it, minutes or not (inactive and
@@ -604,8 +604,8 @@ draft. *Checks: tests/integration/test_draft_reset_recap.py.*
 **2026-10-17 · Trades go through the Trades page only, and the commissioner approves them.** A team proposes (players
 out, players in, its own drops); the other team accepts (with its drops) or declines; the proposer can cancel. Both
 rosters must end up legal (same rule as add/drop checkout) when sent, when accepted and again when the commissioner
-approves; nothing moves until approval. Everyone sees every trade. Logged as adds / drops "via trade". A trade's drops happen only on approval. A player locked on IR through week N can't be traded until week N (the next roster lock is his first free week); counteroffers mark the original Countered. *Checks:
-tests/integration/test_trades.py.*
+approves; nothing moves until approval. Everyone sees every trade. Logged as adds / drops "via trade". A trade's drops happen only on approval. A player on IR can't be traded (2026-12-17, commissioner: "simplest to block trading anyone who's on IR"; was: tradeable once his IR weeks were up — a trade can't seat anyone on IR, so a team sending its IR player had to drop someone while its IR spot sat empty); in the builder his row can't be picked. A drop in a trade follows the drop rule (not while locked on IR). The proposer never picks the other team's drops: a 2-for-1 can be sent, and the other team can't accept until its own roster after the trade is legal — its drops, picked by it (2026-12-17, commissioner: "before they accept THEY must determine their legal roster"). Counteroffers mark the original Countered. *Checks:
+tests/integration/test_trades.py — `test_player_on_ir_not_tradeable`, `test_their_drops_are_theirs_to_pick`.*
 **2026-12-14 · Trades page visual update: every trade is one tile, its numbers as of the trade.** Open offers and
 past trades look the same: each team's side in its own color (left = the proposer, right = the other team), a slash
 between them in the status's color with the date, the status mark and its own label (Done, Offered, Accepted → to
@@ -733,8 +733,12 @@ update its check in the same commit.
 
 **2026-10-11 · Prize pool.** $25 a person, optional buy-in; about $175 in the pot. $5 to the top score of each
 regular-season week (18 weeks = $90). The rest ($85) to the playoffs, 60/30/10 rounded to the nearest $5:
-1st $50, 2nd $25, 3rd $10. Shown on the Rules page (hard-coded, Scoring.jsx) and the group summary sheet.
-*Protected by:* none (text only).
+1st $50, 2nd $25, 3rd $10. Shown on the Rules page and the group summary sheet. **2026-12-17:** the Rules page reads
+the live pot from GET /winnings, the Winnings page's numbers (12 paid: $300, playoffs $210 → $125 / $65 / $20; it was
+hard-coded at ~$175). **2026-12-17 · Weekly prizes have no tiebreaker (commissioner: "regular season wins are not
+tiebroken so winnings will be split across teams in that case"):** teams tied for a week's top paid score split its
+prize evenly; the Winnings tile shows each tied team and its share. *Protected by:* integration
+`test_a_tied_top_score_splits_the_week` (tests/integration/test_winnings.py).
 
 **2026-10-11 · 1+ Game % is live, like win %.** Played once this week (a healthy game, 2026-10-26) → 100%; the week over without a game → 0%.
 Until then: ESPN Out (red dot) games before the return date count as missed; if he played his team's last game, his

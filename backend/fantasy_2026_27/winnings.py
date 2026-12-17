@@ -8,8 +8,10 @@ Finance settings (fantasy_leagues.finance, commissioner only):
   split         — playoff split in percent, 1st / 2nd / 3rd (60 / 30 / 10)
   round_to      — playoff payouts rounded to this many dollars (5); 1st takes the rounding difference
 Pool = buy_in × paid members + extras. Regular season = weekly × regular weeks (never more than the pool); playoffs =
-the rest. Only paid members collect: a week's prize goes to the top score among paid teams; playoff prizes go to paid
-teams in order of playoff finish (champion, runner-up, 3rd-place winner, 3rd-place loser, then the rest by seed).
+the rest. Only paid members collect: a week's prize goes to the top score among paid teams — no tiebreaker: teams tied
+for the top score split it evenly (commissioner, 2026-12-17); playoff prizes go to paid teams in order of playoff finish
+(champion, runner-up, 3rd-place winner, 3rd-place loser, then the rest by seed).
+Each row: `winners` = [{team, score, amount}] (2+ = a split week), `winner` = the first of them (or None).
 `would` = the same payouts if everyone in the league had paid in.
 """
 from psycopg2.extras import Json
@@ -98,26 +100,30 @@ def winnings(cur, scenario: str) -> dict:
         rows = []
         for w in reg_weeks:
             rw = by_week.get(w["week"])
-            winner = None
+            amount = s["weekly"] if s["weekly"] * len(reg_weeks) <= pool else round(regular / len(reg_weeks), 2)
+            winners = []
             # once every matchup of the week is finished (no game in progress or to play — or the week is over), the week's
-            # top paid score; it stays live after that, so stat corrections move it (2026-10-25)
+            # top paid score; it stays live after that, so stat corrections move it (2026-10-25). A tie for the top splits
+            # the prize evenly — no tiebreaker (commissioner, 2026-12-17).
             if rw and (rw["status"] == "final" or (rw["matchups"] and all(m.get("final") for m in rw["matchups"]))):
                 sides = [sd for m in rw["matchups"] for sd in (m["home"], m["away"]) if sd["team"]["id"] in eligible]
                 if sides:
-                    top = max(sides, key=lambda sd: sd["score"])
-                    winner = {"team": top["team"]["id"], "score": top["score"]}
+                    hi = max(round(sd["score"], 2) for sd in sides)
+                    tops = [sd for sd in sides if round(sd["score"], 2) == hi]
+                    winners = [{"team": sd["team"]["id"], "score": sd["score"], "amount": round(amount / len(tops), 2)} for sd in tops]
             rows.append({"kind": "week", "label": w["label"], "week": w["week"], "start": w["start"].isoformat(),
-                         "end": w["end"].isoformat(), "amount": s["weekly"] if s["weekly"] * len(reg_weeks) <= pool else round(regular / len(reg_weeks), 2),
-                         "status": (rw or {}).get("status", "upcoming"), "winner": winner})
+                         "end": w["end"].isoformat(), "amount": amount, "status": (rw or {}).get("status", "upcoming"),
+                         "winner": winners[0] if winners else None, "winners": winners})
         order = [t for t in _finish_order(res.get("playoffs") or {}) if t in eligible]
         places = ["1st", "2nd", "3rd", "4th", "5th"]
         for i, amt in enumerate(_split(playoff, s["split"], s["round_to"])):
+            won = [{"team": order[i], "amount": amt}] if i < len(order) else []
             rows.append({"kind": "playoff", "label": f"Playoffs · {places[i] if i < len(places) else f'{i + 1}th'}", "amount": amt,
-                         "status": "final" if order else "upcoming", "winner": {"team": order[i]} if i < len(order) else None})
+                         "status": "final" if order else "upcoming", "winner": won[0] if won else None, "winners": won})
         totals = {}
         for r in rows:
-            if r["winner"]:
-                totals[r["winner"]["team"]] = totals.get(r["winner"]["team"], 0) + r["amount"]
+            for x in r["winners"]:
+                totals[x["team"]] = round(totals.get(x["team"], 0) + x["amount"], 2)
         return {"pool": pool, "regular": regular, "playoff": playoff, "rows": rows, "totals": totals}
 
     return {"settings": s, "teams": [{**t, "paid": t["id"] in paid_ids} for t in teams], "extras": extras,
