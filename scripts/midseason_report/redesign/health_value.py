@@ -59,7 +59,7 @@ def compute(work, rep, weeks):
                 if k >= n: continue
                 # filled in after the loop, once his healthy weeks are known (hindsight: actual weekly MAX, healthy average)
                 lost = 0.0
-                a.setdefault('_miss', []).append((e['id'], max(fp) if fp else None, n, k))
+                a.setdefault('_miss', []).append((e['id'], w, max(fp) if fp else None, n, k))
                 pp = a['players'].setdefault(e['id'], {'id': e['id'], 'name': e['name'], 'missed': 0, 'lost': 0.0, 'weeks_out': 0})
                 pp['missed'] += n - k; pp['lost'] += lost; pp['weeks_out'] += (k == 0)
                 a['missed'] += n - k; a['lost'] += lost
@@ -76,11 +76,14 @@ def compute(work, rep, weeks):
             healthy[q['id']] = max(0.0, sum(full) / len(full) if full else (sum(some) / len(some) if some else 0.0))
             games[q['id']] = q.pop('_g')
         a['lost'] = 0.0
-        for pid, mx, n, k in a.pop('_miss', []):
+        for pid, w, mx, n, k in a.pop('_miss', []):
             h, xs = healthy.get(pid, 0.0), games.get(pid, [])
             if mx is None or not xs: l = h
             else: l = h * (1 - emax(xs, k) / emax(xs, n)) if emax(xs, n) > 0 else 0.0
             a['players'][pid]['lost'] += l; a['lost'] += l
+            # the card's monitor draws each week's loss as a red beat of that height (2026-12-17)
+            for x in a['seq'][pid]['seq']:
+                if x['w'] == w: x['lost'] = round(x.get('lost', 0) + l, 1)
     rows = []
     for a in out.values():
         a['lost'] = round(a['lost'], 1)

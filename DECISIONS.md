@@ -568,6 +568,14 @@ a week's starter points needs points to share: a week that has only just started
 that team's average, as is a week whose total is at or below 0. The zero total crashed the whole build on a week's
 first day. pipeline/extra.py. *Protected by:* none.
 
+**2026-12-17 · Healthiest roster / Most games missed show points lost, and the monitors draw it.** Teams still rank
+by games missed (ties: points lost). The second number is **points lost**, whole points in red with no minus ("MAX lost"
+with decimals read as confusing): a week he missed entirely costs his average weekly MAX over his healthy weeks, a partly
+missed week the share missing those games costs (unchanged since 2026-11-15). Players on the card are ordered by points
+lost. Each heart monitor pulses green at his weekly MAX; a week he missed any game adds a red beat as tall as the points
+that week lost, so a week out (red flatline + full-size red beat) outweighs a game missed here and there (a small red
+blip), as asked on 2026-11-15. redesign/sup_health.py, health_value.py. *Protected by:* none.
+
 **2026-11-23 · No scroll bar of its own inside Recaps.** The report's frame is as tall as the report and never scrolls;
 only the page scrolls (a bar coming and going in the frame resized the cards and jiggled the page). Recap.jsx
 `MidSeason`. *Protected by:* none.

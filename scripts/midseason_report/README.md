@@ -40,6 +40,10 @@ https://claude.ai/artifact/LE44j9Ng1Zd2uV3hacvD6p (draft built 2026-11-08/09 on 
      rotating starters doesn't count against you) | Healthiest roster
    - Most games missed (IR counts only if he'd have started: yes Duren, no Butler; who missed shown with counts;
      0 missed shows nobody) | Unluckiest
+   Healthiest roster / Most games missed (2026-12-17): teams ranked by games missed; beside it the **points lost**
+   (whole points, red, no minus) = his healthy weekly MAX for a week out, the share a partly missed week costs.
+   Players ordered by points lost. Each monitor: green pulse = his weekly MAX; a week he missed any game adds a red
+   beat as tall as the points it lost (a week out = red flatline + full-size red beat; one game = a small blip).
    - Just for fun (players a team added who never started for it) | Stuck with the draft (drafted dollars still on
      the roster, faces + prices)
    Steadiest / up-and-down = standard deviation of weekly bests, only weeks on the team he's listed under, 3+ weeks.
