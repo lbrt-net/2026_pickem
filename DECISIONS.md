@@ -569,8 +569,9 @@ that team's average, as is a week whose total is at or below 0. The zero total c
 first day. pipeline/extra.py. *Protected by:* none.
 
 **2026-12-17 · Healthiest roster / Most games missed show points lost, and the monitors draw it.** Teams still rank
-by games missed (ties: points lost). The second number is **points lost**, whole points in red with no minus ("MAX lost"
-with decimals read as confusing): a week he missed entirely costs his average weekly MAX over his healthy weeks, a partly
+by games missed (ties: points lost). The second number is labeled **Est. Points Lost** (commissioner's words), whole points in red with no
+minus ("MAX lost" with decimals read as confusing), in Knewave red brush; games missed in Orbitron, so the two never
+look alike (the plain shared face read as one number): a week he missed entirely costs his average weekly MAX over his healthy weeks, a partly
 missed week the share missing those games costs (unchanged since 2026-11-15). Players on the card are ordered by points
 lost. Each heart monitor pulses green at his weekly MAX; a week he missed any game adds a red beat as tall as the points
 that week lost, so a week out (red flatline + full-size red beat) outweighs a game missed here and there (a small red
