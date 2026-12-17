@@ -24,7 +24,7 @@ The plan of attack, decisions made, and decisions still open. Update this file a
    states. Does tab active / inactive matter?
 4. Minor bug fixes / enhancements in the mid-season report.
 
-Rules page cleanup (2026-12-17, commissioner): IR and Trades get their own sections (IR weeks, coming off, no trades; propose → they make their own roster legal → commissioner), prize pool from the live pot with weekly ties split, drops exclude IR-locked players, schedule reads "balanced: …" not the setting name. Trades: nobody on IR can be traded; weekly prize ties split (DECISIONS "Trades", "Prize pool").
+Rules page cleanup (2026-12-17, commissioner): IR and Trades get their own sections (IR weeks, coming off, no trades; propose → they make their own roster legal → commissioner), prize pool from the live pot with weekly ties split, drops exclude IR-locked players, schedule reads "balanced: …" not the setting name. Trades: nobody on IR can be traded; weekly prize ties split (DECISIONS "Trades", "Prize pool"). Then rebuilt graphics-first: big graphic + one sentence per rule-named section, fine print in click-to-open rows, G/F/C marked on player scoring and TM on team scoring (DESIGN "Rules page").
 
 Trades page visual update (2026-12-14, commissioner picked the "arena" look): every trade is one tile in the two
 teams' colors with a status slash, players on name plates with their numbers as of the trade, dead offers folded,

@@ -129,6 +129,16 @@ live in `DECISIONS.md`.
 Picture (your upload / your Discord picture / an icon on your color) and Color; one Save at the bottom
 left. Then Notifications, then Leave the league (red button under its sentence).
 
+## Rules page (2026-12-17, commissioner)
+- **Sections are named after the rule** (Roster, Scoring, Locks, IR, Waivers, Trades, Season, Prizes, Draft,
+  Glossary), never a theme like "Your week".
+- **Each section leads with a big graphic** (the spots, best game → week, the lock day, the IR weeks, the
+  waiver lanes, the trade steps, the prize tiles) and **one big sentence**. All fine print sits in
+  click-to-open rows under it, the glossary too. No small text out in the open, no small spaced capitals.
+- **Color only where it means something:** position colors only on positions. The scoring lists say whose they
+  are: "Players" marked G F C, "NBA teams" marked TM. Red = negative points and IR; orange = section numbers,
+  the best game and playoff weeks.
+
 ## Phones
 - **Desktop first; phone testing comes at the end** of a feature, after desktop is right.
 - Design at **390px**; must work at **360px** with no horizontal page scroll. One column, tabs for the
