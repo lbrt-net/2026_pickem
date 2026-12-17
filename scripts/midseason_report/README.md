@@ -49,7 +49,8 @@ https://claude.ai/artifact/LE44j9Ng1Zd2uV3hacvD6p (draft built 2026-11-08/09 on 
    Steadiest / up-and-down = standard deviation of weekly bests, only weeks on the team he's listed under, 3+ weeks.
 
 **Unluckiest** (settled after many rounds — don't redo it): count only **losses** where the opponent's starters ran
-hotter than yours, measured against each starter's own usual week (median weekly best, last 2 seasons + this one).
+hotter than yours, measured against each starter's saved pre-week projection for that week (the projection check:
+knows his games that week, fixed before them; 2026-12-17, was the median weekly best of the last 2 seasons + this one).
 Starting bad players is not bad luck: a bad player playing to his low usual adds nothing. Rank by how many such
 losses, then the average swing. The card shows two numbers per loss: **his guys** (points below their usual) and
 **their guys** (points above theirs). No percentiles shown, no week list. No Luckiest award.

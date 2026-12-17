@@ -568,6 +568,14 @@ a week's starter points needs points to share: a week that has only just started
 that team's average, as is a week whose total is at or below 0. The zero total crashed the whole build on a week's
 first day. pipeline/extra.py. *Protected by:* none.
 
+**2026-12-17 · Unluckiest measures each starter against his saved pre-week projection.** A loss is bad luck when the
+starters' saved pre-week projections (the projection check, frozen before the games) had the team winning; own luck /
+opp luck on the card = actual − projection. Was each starter's median weekly best over the last 2 seasons + this one,
+which ignored how many games he had (a week's score is his best game: 2-game weeks run under the median, 4-game weeks
+over) and called Unethical's week 8 a +40 favorite when the projection had it 149–148. Same ranking (bad-luck losses,
+then swing): Unethical 6 → 3, CodyDone 1 → 3, Notretower 3 → 1. pipeline/luck.py, run.py. *Protected by:* none (the
+luck step prints how many starter-weeks had no saved projection).
+
 **2026-12-17 · Healthiest roster / Most games missed show points lost, and the monitors draw it.** Teams still rank
 by games missed (ties: points lost). The second number is labeled **Est. Points Lost** (commissioner's words), whole points in red with no
 minus ("MAX lost" with decimals read as confusing), in Chakra Petch (simple, squared) with a red glow like the monitor's red line; games missed stays in the

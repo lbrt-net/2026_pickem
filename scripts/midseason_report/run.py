@@ -40,11 +40,14 @@ def main():
     def say(*x):
         print(*x, file=log, flush=True)
 
-    def get(path, timeout=120):
+    def get(path, timeout=120, key=False):
         url = f"{base}/fantasy/2026_27/{path}{'&' if '?' in path else '?'}scenario=live"
+        req = urllib.request.Request(url)
+        if key and os.environ.get("INTERNAL_API_KEY"):
+            req.add_header("X-Internal-Key", os.environ["INTERNAL_API_KEY"])
         for i in range(3):
             try:
-                return urllib.request.urlopen(url, timeout=timeout).read().decode()
+                return urllib.request.urlopen(req, timeout=timeout).read().decode()
             except Exception as e:  # noqa: BLE001
                 say("retry", path, e)
                 time.sleep(5)
@@ -75,6 +78,14 @@ def main():
             for n in names:
                 put(n, text)
     say("pulled", len(jobs))
+    # Unluckiest (2026-12-17): each starter's saved pre-week projection (the projection check, commissioner only) is
+    # his "usual" for that week; finished weeks only, like the luck step
+    for w in R["weeks"]:
+        if w["kind"] == "regular" and w["week"] in weeks and w["status"] == "final":
+            try:
+                put(f"f3/pc{w['week']}.json", get(f"projection-check?week={w['week']}", key=True))
+            except RuntimeError as e:
+                say("projection check", w["week"], e)
 
     teams = json.load(open(os.path.join(work, "teams_scenario_live.json")))
     rep = {"teams": {t["id"]: {"name": t["name"], "color": t["color"], "owner": t.get("owner_name"), "ab": t.get("abbreviation"),

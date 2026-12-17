@@ -6,7 +6,7 @@ J=lambda f: json.load(open(f))
 R=J('f3/results.json'); rows=J('f3/luck_rows.json')
 ST=('BENCH','IR')
 teams={t['id']:t for t in J('f3/teams.json')}
-# --- luck: losses that would have been wins if every starter (both sides) had his usual (median) week
+# --- luck: losses that would have been wins if every starter (both sides) had hit his saved pre-week projection
 def luckrow(r):
     return {'week':r['week'],'opp':r['opp'],'margin':r['margin'],'usual_margin':r['usual_margin'],'me_pct':r['me']['pct'],'op_pct':r['op']['pct'],
             'under':round(r['me']['usual']-r['me']['tot'],1),'over':round(r['op']['tot']-r['op']['usual'],1),
