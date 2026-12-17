@@ -613,9 +613,13 @@ the commissioner, Declined, Cancelled, Countered, Commissioner declined); the bu
 the tile. Each player shows his season MAX / AVG / GP as of the trade's latest move (only games over by then — the
 Players page's numbers at that moment; commissioner: "stats as of the latest trade transaction date"). His cutout's
 motion shadow is his NBA team's color, the same size on every player, trailing back toward the split (never the other
-fantasy team's color). No spotlight, bokeh, bubbles or watermark. League trades = the ones that happened; dead offers
-(declined, cancelled, countered, commissioner declined) fold under "Offers that didn't happen". Live trades 1–7 (the
-Oct 18 setup tests, all dead) aren't shown. *Protected by:* integration
+fantasy team's color). No spotlight, bokeh, bubbles or watermark. League trades: a Passed | All offers toggle (2026-12-17,
+commissioner; was dead offers folded under "Offers that didn't happen"). Live trades 1–7 (the Oct 18 setup tests, all
+dead) aren't shown. 2026-12-17: two tabs, Make a trade (offers for you, the builder, waiting on the commissioner, your
+offers) | League trades, so Make a trade never runs into the trade list; no instruction copy ("Need room? Pick who you'd
+drop", "Tap your players", "Your roster works" are gone). The deal box shows the roster requirements (league spots + IR)
+and each team's active players after the deal, red with the reason when a side breaks them; Drop players appears only
+when your side needs it; Send stays off until your side fits. *Protected by:* integration
 `test_listing_shows_each_players_numbers_as_of_the_trade` (tests/integration/test_trades.py).
 **2026-10-29 · A traded player never reads as a free-agent move.** Every moved player carries how he moved — via =
 'waivers' (won on a claim), 'trade' (got or sent in a trade) or none (free-agent add, plain drop) — on adds and drops

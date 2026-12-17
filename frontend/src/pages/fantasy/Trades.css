@@ -1,6 +1,6 @@
 /* Trades (2026-10-17; visual update 2026-12-14): the builder = two rosters face to face under team-color headers
    (theirs is the switcher), MAX / AVG beside every player; every trade is the same graphic (the "arena" look below);
-   offers that died fold away */
+   two tabs, Make a trade | League trades (2026-12-17) */
 .tr { display: flex; flex-direction: column; gap: 26px; max-width: 1080px; }
 .tr-sec { display: flex; flex-direction: column; gap: 10px; }
 .tr-h { margin: 0; font: var(--type-heading); letter-spacing: var(--ls-heading); text-transform: uppercase; }
@@ -42,9 +42,6 @@ button.tr-plate { cursor: pointer; }
 .tr-who { display: flex; flex-direction: column; min-width: 0; }
 .tr-who b { font: 600 14px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-who span { font: var(--type-meta); }
-.tr-link { align-self: flex-start; margin: 10px 12px 12px; padding: 0; border: 0; background: none; color: var(--text); font: 600 13px var(--font-body);
-  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.tr-link.on { color: var(--accent); }
 
 /* the deal being built */
 .tr-deal { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
@@ -53,8 +50,13 @@ button.tr-plate { cursor: pointer; }
 .tr-deal-l { font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
 .tr-nobody { font: 400 14px var(--font-body); }
 .tr-swap { align-self: center; font: 700 20px var(--font-body); color: var(--accent); }
-.tr-legal { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 600 13px var(--font-body); }
-.tr-legal .bad { color: var(--accent-red); }
+/* roster requirements: the league's spots, then each team's active players after the deal (red = breaks them) */
+.tr-req { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tr-req-slots { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 20px; font: 400 14px var(--font-body); }
+.tr-req-slots b { font-weight: 700; }
+.tr-req-team { display: flex; flex-wrap: wrap; gap: 4px 10px; font: 600 14px var(--font-body); font-variant-numeric: tabular-nums; }
+.tr-req-team.bad { color: var(--accent-red); }
+.tr-btn.on { border-color: var(--accent); }
 .tr-deal-go { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* buttons: main action solid orange, the rest outlined (bottom left of what they affect) */
@@ -86,9 +88,11 @@ button.tr-plate { cursor: pointer; }
 .tr-answerdrops summary { cursor: pointer; padding: 4px 0; font-weight: 600; }
 .tr-answerdrops .tr-roster { margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 
-/* offers that died: one closed line */
-.tr-dead summary { cursor: pointer; padding: 6px 0; font: 600 14px var(--font-body); }
-.tr-dead[open] summary { margin-bottom: 8px; }
+/* tabs (Make a trade | League trades) and the Passed | All offers toggle: a quiet segmented control */
+.tr-tabs { align-self: flex-start; display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface); }
+.tr-tabs button { height: 34px; padding: 0 16px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 600 15px var(--font-body); cursor: pointer; }
+.tr-tabs button.on { background: var(--text); color: var(--bg); }
+.tr-tabs.sm button { height: 30px; padding: 0 14px; font-size: 14px; }
 
 @media (max-width: 760px) {
   .tr-face { grid-template-columns: minmax(0, 1fr); }
