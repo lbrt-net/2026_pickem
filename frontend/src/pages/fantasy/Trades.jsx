@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import FantasyShell from "../../components/fantasy/FantasyShell";
 import TeamIcon from "../../components/fantasy/TeamIcon";
@@ -20,8 +20,10 @@ import "./Trades.css";
 // Layout: the deal builder is two rosters face to face (yours | theirs); tapping a player puts him in the deal strip
 // under them. Every trade, open or over, is the same graphic (2026-12-14): one team's side | the status | the other's.
 // Two tabs (2026-12-17): Make a trade (offers, the builder, trades waiting on the commissioner) | League trades
-// (Passed = approved only, or All offers). The deal box lists the roster requirements and each team's count after the
-// trade; Send stays off while your side breaks them.
+// (Passed = approved only, or All offers). The builder is three steps (2026-12-17): 1 who you trade with, 2 the players
+// from both teams with the roster check under them (players ≤ the spot count, at least one G / F / C / TM each — the
+// server's check), 3 send. An offer for you opens the same steps with the proposer locked in: Accept original proposal
+// (only while unchanged), Send back trade proposal (only once changed) or Decline trade.
 
 const SLOT = { BENCH: "Bench", TEAM: "TM", FLEX: "FLX", IR: "IR" };
 
@@ -91,28 +93,38 @@ function Roster({ roster, chosen, onToggle, locked = [], nums }) {
   );
 }
 
-// Roster requirements (league settings) and, for the deal on the table, each team's active players after it
-const REQ = [["G", "G"], ["F", "F"], ["C", "C"], ["FLEX", "FLX"], ["TEAM", "TM"], ["BENCH", "Bench"]];
-const firstSentence = s => (s || "").split(". ")[0].replace(/\.$/, "");
-function Requirements({ slots, ir, sides, children }) {
-  const total = slots ? Object.values(slots).reduce((a, b) => a + b, 0) : null;
+// The roster check under step 2: each team after the deal, from the server (trades/check). Red ✗ = breaks the rule.
+const NEED = [["G", "G"], ["F", "F"], ["C", "C"], ["TEAM", "TM"]];
+function RosterCheck({ slots, sides, children }) {
+  const max = slots ? Object.values(slots).reduce((a, b) => a + b, 0) : null;
+  const mark = ok => (ok == null ? "" : ok ? "✓" : "✗");
   return (
-    <div className="tr-req">
-      <span className="tr-deal-l">Roster requirements</span>
-      <div className="tr-req-slots">
-        {slots && REQ.filter(([k]) => slots[k]).map(([k, l]) => <span key={k}><b>{slots[k]}</b> {l}</span>)}
-        {ir ? <span><b>{ir}</b> IR</span> : null}
+    <div className="tr-check">
+      <div className="tr-check-wrap">
+        <table>
+          <thead><tr><th>Roster check</th>{sides.map(x => <th key={x.team.id}>{x.team.name}</th>)}</tr></thead>
+          <tbody>
+            <tr><th>Players (max {max ?? "—"})</th>
+              {sides.map(x => <td key={x.team.id} className={x.d && x.d.count > x.d.max ? "bad" : ""}>{x.d ? `${x.d.count}${x.d.count > x.d.max ? " ✗" : ""}` : ""}</td>)}</tr>
+            {NEED.filter(([k]) => slots?.[k]).map(([k, l]) => (
+              <tr key={k}><th>{l} (min 1)</th>
+                {sides.map(x => <td key={x.team.id} className={x.d?.has?.[k] === false ? "bad" : ""}>{mark(x.d?.has?.[k])}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      {sides.map(x => (
-        <div key={x.team.id} className={`tr-req-team${x.ok === false ? " bad" : ""}`}>
-          <b>{x.team.name}</b><span>{x.after}{total != null && ` / ${total}`}</span>{x.ok === false && x.error && <span>{firstSentence(x.error)}</span>}
-        </div>
-      ))}
+      {sides.filter(x => x.d?.problem === "who").map(x => <p key={x.team.id} className="tr-check-err">{x.team.name}: {x.d.error}</p>)}
       {children}
     </div>
   );
 }
-const active = (roster, out) => (roster || []).filter(e => e.slot !== "IR" && !out.includes(e.id)).length;
+const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+const Step = ({ n, title, children }) => (
+  <div className="tr-step">
+    <h2 className="tr-step-h"><span className="tr-step-n">{n}</span>{title}</h2>
+    {children}
+  </div>
+);
 
 const tstyle = team => ({ "--team": team?.color || "var(--surface-3)", "--on": textOnColor(team?.color) });
 const shortDate = t => ctDateTime(t.updated_at).replace(/,.*$/, "");
@@ -197,16 +209,25 @@ export default function Trades() {
   const all = useMemo(() => teams || [], [teams]);
   const mine = user ? all.find(t => t.owner_user_id === user.discordId) : null;
   const [partnerId, setPartnerId] = useState(params.get("with") || "");
-  const partner = all.find(t => (t.owner_user_id === partnerId || t.id === partnerId) && t !== mine);
+  const [reviewId, setReviewId] = useState(null);
   const [give, setGive] = useState([]);
   const [get, setGet] = useState([]);
   const [drops, setDrops] = useState([]);
   const [showDrops, setShowDrops] = useState(false);
   const [legal, setLegal] = useState(null);
-  const [answerDrops, setAnswerDrops] = useState({});
   const [msg, setMsg] = useState(null);
-  const [counterOf, setCounterOf] = useState(null);
+  const stepsRef = useRef(null);
   const toggle = setter => id => setter(xs => (xs.includes(id) ? xs.filter(x => x !== id) : [...xs, id]));
+
+  const trades = list?.trades || [];
+  const incoming = trades.filter(t => t.status === "proposed" && mine && t.to?.id === mine.id);
+  const outgoing = trades.filter(t => t.status === "proposed" && mine && t.from?.id === mine.id);
+  const waiting = trades.filter(t => t.status === "accepted");
+  // reviewing an offer for you: the proposer is locked in; their drops count only while the deal is unchanged
+  const rv = reviewId != null ? incoming.find(t => t.id === reviewId) || null : null;
+  const partner = rv ? all.find(t => t.id === rv.from.id) : all.find(t => (t.owner_user_id === partnerId || t.id === partnerId) && t !== mine);
+  const changed = rv ? !(same(give, rv.get.map(e => e.id)) && same(get, rv.give.map(e => e.id))) : false;
+  const theirDrops = rv && !changed ? (rv.from_drops || []).map(e => e.id) : [];
 
   const post = useCallback(async (path, body) => {
     setMsg(null);
@@ -218,38 +239,37 @@ export default function Trades() {
     return d;
   }, [scenario]);
 
-  // live check of the deal being built (kept with the offer it was for)
-  const offer = mine && partner && (give.length || get.length)
-    ? JSON.stringify({ from_team: mine.id, to_team: partner.id, give, get, from_drops: drops }) : null;
+  // live check of the deal on the table, both rosters (kept with the deal it was for)
+  const offer = mine && partner
+    ? JSON.stringify({ from_team: mine.id, to_team: partner.id, give, get, from_drops: drops, to_drops: theirDrops }) : null;
   useEffect(() => {
     if (!offer) return undefined;
     let live = true;
     fetch(`${API}${API_BASE}/trades/check?scenario=${scenario}`, {
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: offer,
-    }).then(r => (r.ok ? r.json() : null)).then(d => { if (live) setLegal({ offer, d }); });
+    }).then(r => (r.ok ? r.json() : null)).then(d => { if (live) setLegal({ offer, partner: JSON.parse(offer).to_team, d }); });
     return () => { live = false; };
   }, [offer, scenario]);
   const legalNow = legal && legal.offer === offer ? legal.d : null;
+  const checkShown = legalNow || (legal && partner && legal.partner === partner.id ? legal.d : null);  // last numbers until the new ones land
 
-  const clear = () => { setGive([]); setGet([]); setDrops([]); setCounterOf(null); setShowDrops(false); };
+  const done = () => { setVersion(v => v + 1); window.dispatchEvent(new Event("trades-changed")); };
+  const clear = () => { setGive([]); setGet([]); setDrops([]); setShowDrops(false); if (rv) { setReviewId(null); setPartnerId(""); } };
+  const review = t => {
+    setReviewId(t.id); setGive(t.get.map(e => e.id)); setGet(t.give.map(e => e.id)); setDrops([]); setShowDrops(false); setMsg(null);
+    stepsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const send = async () => {
-    const d = await post("trades", { from_team: mine.id, to_team: partner.id, give, get, drops });
-    if (!d) return;
-    if (counterOf) await post(`trades/${counterOf}/counter`, {});
-    const was = counterOf; clear();
-    setMsg({ text: was ? "Counteroffer sent." : "Offer sent." }); setVersion(v => v + 1);
+    if (!(await post("trades", { from_team: mine.id, to_team: partner.id, give, get, drops }))) return;
+    const back = rv;
+    if (back) await post(`trades/${back.id}/counter`, {});
+    clear(); setMsg({ text: back ? "Sent back." : "Sent." }); done();
   };
-  const counter = t => {
-    setPartnerId(t.from.id); setGive(t.get.map(e => e.id)); setGet(t.give.map(e => e.id)); setDrops([]); setCounterOf(t.id);
-    setMsg(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const answer = async action => {
+    if (!(await post(`trades/${rv.id}/${action}`, action === "accept" ? { drops } : {}))) return;
+    clear(); setMsg({ text: action === "accept" ? "Accepted." : "Declined." }); done();
   };
-  const act = async (t, action, body) => { if (await post(`trades/${t.id}/${action}`, body)) { setVersion(v => v + 1); window.dispatchEvent(new Event("trades-changed")); } };
-
-  const trades = list?.trades || [];
-  const incoming = trades.filter(t => t.status === "proposed" && mine && t.to?.id === mine.id);
-  const outgoing = trades.filter(t => t.status === "proposed" && mine && t.from?.id === mine.id);
-  const waiting = trades.filter(t => t.status === "accepted");
+  const act = async (t, action, body) => { if (await post(`trades/${t.id}/${action}`, body)) done(); };
   const byId = Object.fromEntries([...(mine?.roster || []), ...(partner?.roster || [])].map(e => [e.id, e]));
 
   // League trades: Passed (approved) or All offers. Live trades 1–7 were the Oct 18 setup tests (all dead, none
@@ -258,10 +278,12 @@ export default function Trades() {
   const shown = allOffers ? real : real.filter(t => t.status === "approved");
   const others = all.filter(t => t !== mine);
   const dealList = ids => ids.map(i => byId[i]).filter(Boolean);
+  const pickPartner = t => { setPartnerId(t.id); setGet([]); };
 
-  const sendAfter = mine ? active(mine.roster, [...give, ...drops]) + get.length : 0;
-  const getAfter = partner ? active(partner.roster, get) + give.length : 0;
-  const needDrops = legalNow ? !legalNow.from.ok : false;
+  // Send needs a deal, your side legal, and theirs fixable by their own drops (too many players is theirs to fix)
+  const sendable = (give.length > 0 || get.length > 0) && !!legalNow?.from?.ok && !["who", "short"].includes(legalNow?.to?.problem);
+  const acceptable = rv && !changed && !!legalNow?.from?.ok && !!legalNow?.to?.ok;
+  const needDrops = legalNow ? legalNow.from.problem === "over" : false;
 
   return (
     <FantasyShell title="Trades" season={SEASON}>
@@ -277,70 +299,76 @@ export default function Trades() {
             <section className="tr-sec">
               <h2 className="tr-h">Offers for you</h2>
               <div className="tt-list">
-                {incoming.map(t => {
-                  const ds = answerDrops[t.id] || [];
-                  const keep = (mine?.roster || []).filter(e => !t.get.some(g => g.id === e.id));
-                  return (
-                    <TradeTile key={t.id} t={t}>
-                      <button type="button" className="tr-btn primary" onClick={() => act(t, "accept", { drops: ds })}>Accept</button>
-                      <button type="button" className="tr-btn" onClick={() => counter(t)}>Counter</button>
-                      <button type="button" className="tr-btn" onClick={() => act(t, "decline")}>Decline</button>
-                      <details className="tr-answerdrops"><summary>{ds.length ? `Drops (${ds.length})` : "Drop players"}</summary>
-                        <Roster roster={keep} chosen={ds} nums={nums} onToggle={id => setAnswerDrops(a => ({ ...a, [t.id]: ds.includes(id) ? ds.filter(x => x !== id) : [...ds, id] }))} />
-                      </details>
-                    </TradeTile>
-                  );
-                })}
+                {incoming.map(t => (
+                  <TradeTile key={t.id} t={t}>
+                    {rv?.id === t.id
+                      ? <button type="button" className="tr-btn" onClick={() => { clear(); setMsg(null); }}>Close</button>
+                      : <button type="button" className="tr-btn primary" onClick={() => review(t)}>Review</button>}
+                  </TradeTile>
+                ))}
               </div>
             </section>
           )}
 
           {mine && (
-            <section className="tr-sec tr-builder">
-              {(counterOf || incoming.length > 0) && <h2 className="tr-h">{counterOf ? "Counteroffer" : "Make a trade"}</h2>}
-              <div className="tr-face">
-                <div className="tr-side">
-                  <Plate team={mine} />
-                  <Roster roster={mine.roster} chosen={showDrops ? drops : give} nums={nums}
-                    onToggle={showDrops ? toggle(setDrops) : toggle(setGive)} locked={showDrops ? give : drops} />
-                </div>
-                <div className="tr-side">
-                  {partner ? <>
-                    <Plate team={partner} teams={others} onPick={t => { setPartnerId(t.id); setGet([]); }} />
-                    <Roster roster={partner.roster} chosen={get} nums={nums} onToggle={toggle(setGet)} />
-                  </> : <>
-                    <div className="tr-plate tr-plate-empty">Trade with</div>
-                    <TeamList teams={others} onPick={t => { setPartnerId(t.id); setGet([]); }} />
-                  </>}
-                </div>
-              </div>
+            <section className="tr-sec tr-steps" ref={stepsRef}>
+              <Step n="1" title={rv ? "Offer from" : "Trade with"}>
+                {partner
+                  ? <div className="tr-pick"><Plate team={partner} teams={others} onPick={rv ? undefined : pickPartner} /></div>
+                  : <TeamList teams={others} onPick={pickPartner} />}
+              </Step>
 
-              {partner && (
-                <div className="tr-deal">
-                  <div className="tr-deal-cols">
-                    <div className="tr-deal-col"><span className="tr-deal-l">You send</span>
-                      {give.length ? <ul className="tr-dgets">{dealList(give).map(e => <li key={e.id}><Face e={e} size={26} />{e.name}</li>)}</ul> : <span className="tr-nobody">—</span>}
-                      {drops.length > 0 && <span className="tr-ddrop">Drops {dealList(drops).map(e => e.name).join(", ")}</span>}</div>
-                    <span className="tr-swap" aria-hidden="true">⇄</span>
-                    <div className="tr-deal-col"><span className="tr-deal-l">You get</span>
-                      {get.length ? <ul className="tr-dgets">{dealList(get).map(e => <li key={e.id}><Face e={e} size={26} />{e.name}</li>)}</ul> : <span className="tr-nobody">—</span>}</div>
+              {partner && <>
+                <Step n="2" title="Players">
+                  <div className="tr-face">
+                    <div className="tr-side">
+                      <Plate team={mine} />
+                      <Roster roster={mine.roster} chosen={showDrops ? drops : give} nums={nums}
+                        onToggle={showDrops ? toggle(setDrops) : toggle(setGive)} locked={showDrops ? give : drops} />
+                    </div>
+                    <div className="tr-side">
+                      <Plate team={partner} />
+                      <Roster roster={partner.roster} chosen={get} nums={nums} onToggle={toggle(setGet)} />
+                    </div>
                   </div>
-                  <Requirements slots={settings?.roster_slots} ir={settings?.ir_slots} sides={[
-                    { team: mine, after: sendAfter, ok: legalNow ? legalNow.from.ok : undefined, error: legalNow?.from?.error },
-                    { team: partner, after: getAfter, ok: legalNow ? legalNow.to.ok : undefined, error: legalNow?.to?.error },
-                  ]}>
-                    {(needDrops || drops.length > 0 || showDrops) && (
-                      <button type="button" className={`tr-btn${showDrops ? " on" : ""}`} onClick={() => setShowDrops(x => !x)}>
-                        {showDrops ? "Done" : drops.length ? `Drops (${drops.length})` : "Drop players"}
-                      </button>
-                    )}
-                  </Requirements>
-                  <div className="tr-deal-go">
-                    <button type="button" className="tr-btn primary" disabled={!legalNow?.from?.ok} onClick={send}>{counterOf ? "Send counteroffer" : "Send offer"}</button>
-                    {(give.length > 0 || get.length > 0 || counterOf) && <button type="button" className="tr-btn" onClick={() => { clear(); setMsg(null); }}>Clear</button>}
+                  <div className="tr-deal">
+                    <div className="tr-deal-cols">
+                      <div className="tr-deal-col"><span className="tr-deal-l">You send</span>
+                        {give.length ? <ul className="tr-dgets">{dealList(give).map(e => <li key={e.id}><Face e={e} size={26} />{e.name}</li>)}</ul> : <span className="tr-nobody">—</span>}
+                        {drops.length > 0 && <span className="tr-ddrop">You drop {dealList(drops).map(e => e.name).join(", ")}</span>}</div>
+                      <span className="tr-swap" aria-hidden="true">⇄</span>
+                      <div className="tr-deal-col"><span className="tr-deal-l">You get</span>
+                        {get.length ? <ul className="tr-dgets">{dealList(get).map(e => <li key={e.id}><Face e={e} size={26} />{e.name}</li>)}</ul> : <span className="tr-nobody">—</span>}
+                        {theirDrops.length > 0 && <span className="tr-ddrop">{partner.name} drops {dealList(theirDrops).map(e => e.name).join(", ")}</span>}</div>
+                    </div>
+                    <RosterCheck slots={settings?.roster_slots} sides={[{ team: mine, d: checkShown?.from }, { team: partner, d: checkShown?.to }]}>
+                      {(needDrops || drops.length > 0 || showDrops) && (
+                        <button type="button" className={`tr-btn${showDrops ? " on" : ""}`} onClick={() => setShowDrops(x => !x)}>
+                          {showDrops ? "Done" : drops.length ? `Drops (${drops.length})` : "Drop players"}
+                        </button>
+                      )}
+                    </RosterCheck>
                   </div>
-                </div>
-              )}
+                </Step>
+
+                <Step n="3" title={rv ? "Answer" : "Send"}>
+                  {rv ? (
+                    <div className="tr-deal-go">
+                      <span className="tr-accept">
+                        <button type="button" className={`tr-btn${changed ? "" : " primary"}`} disabled={!acceptable} onClick={() => answer("accept")}>Accept original proposal</button>
+                        <span>Subject to commissioner approval</span>
+                      </span>
+                      <button type="button" className={`tr-btn${changed ? " primary" : ""}`} disabled={!changed || !sendable} onClick={send}>Send back trade proposal</button>
+                      <button type="button" className="tr-btn" onClick={() => answer("decline")}>Decline trade</button>
+                    </div>
+                  ) : (
+                    <div className="tr-deal-go">
+                      <button type="button" className="tr-btn primary" disabled={!sendable} onClick={send}>Send trade proposal</button>
+                      {(give.length > 0 || get.length > 0 || drops.length > 0) && <button type="button" className="tr-btn" onClick={() => { clear(); setMsg(null); }}>Clear</button>}
+                    </div>
+                  )}
+                </Step>
+              </>}
             </section>
           )}
 

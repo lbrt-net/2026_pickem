@@ -33,6 +33,16 @@ BOX = [("pa1", "g1", 30, 5, 5), ("pa1", "g2", 10, 2, 2), ("pb1", "g1", 20, 12, 1
 ROSTERS = [(A, "pa1", "G", 1), (A, "pb1", "C", 2), (B, "pa2", "F", 3), (B, "pb2", "G", 4)]
 
 
+def fill_positions(cur):
+    """Trades need each team to keep a G, F and C (2026-12-17): give A an F (xf) and B a C (xc), neither ever plays.
+    xg (a spare G) is in the pool for tests that need one."""
+    for pid, pos in (("xg", "G"), ("xf", "F"), ("xc", "C")):
+        cur.execute("INSERT INTO fantasy_players (id, name, position, nba_team) VALUES (%s, %s, %s, 'AAA') ON CONFLICT (id) DO NOTHING",
+                    (pid, pid, pos))
+    for team, pid, slot in ((A, "xf", "F"), (B, "xc", "C")):
+        cur.execute("INSERT INTO fantasy_rosters (scenario, team_id, slot, player_id) VALUES (%s, %s, %s, %s)", (S, team, slot, pid))
+
+
 def _fresh_schema():
     conn = get_db()
     with conn.cursor() as cur:

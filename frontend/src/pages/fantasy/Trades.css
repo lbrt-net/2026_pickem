@@ -15,15 +15,24 @@
 button.tr-plate { cursor: pointer; }
 .tr-plate-n { min-width: 0; font: 700 17px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
 .tr-plate-n span { font-size: 13px; }
-.tr-plate-empty { --team: var(--surface-2); --on: var(--text); font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
 .tr-menu { position: absolute; top: calc(100% + 4px); left: 8px; z-index: 30; width: 280px; padding: 6px; border-radius: 10px; background: var(--surface-2);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .5); display: flex; flex-direction: column; }
 .tr-menu button, .tr-teamlist button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 0; background: transparent;
   color: var(--text); font: 500 14px var(--font-body); text-align: left; cursor: pointer; }
 .tr-menu button { border-radius: 7px; }
 .tr-menu button:hover, .tr-menu button.on, .tr-teamlist button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
-.tr-teamlist { display: flex; flex-direction: column; }
-.tr-teamlist button + button { border-top: 1px solid var(--border-subtle); }
+.tr-teamlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 14px; padding: 4px 6px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; }
+.tr-teamlist button { height: 44px; border-bottom: 1px solid var(--border-subtle); }
+
+/* the builder's steps: 1 trade with, 2 players + roster check, 3 send / answer */
+.tr-steps { gap: 24px; }
+.tr-step { display: flex; flex-direction: column; gap: 10px; }
+.tr-step-h { margin: 0; display: flex; align-items: center; gap: 10px; font: var(--type-heading); letter-spacing: var(--ls-heading); text-transform: uppercase; }
+.tr-step-n { display: inline-grid; place-items: center; width: 28px; height: 28px; background: var(--surface-3); border: 1px solid var(--border);
+  font: 700 16px var(--font-body); letter-spacing: 0; }
+.tr-pick { max-width: 420px; }
+.tr-accept { display: inline-flex; flex-direction: column; gap: 4px; font: 400 13px var(--font-body); }
 
 /* the two rosters */
 .tr-face { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
@@ -50,12 +59,18 @@ button.tr-plate { cursor: pointer; }
 .tr-deal-l { font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; }
 .tr-nobody { font: 400 14px var(--font-body); }
 .tr-swap { align-self: center; font: 700 20px var(--font-body); color: var(--accent); }
-/* roster requirements: the league's spots, then each team's active players after the deal (red = breaks them) */
-.tr-req { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
-.tr-req-slots { display: flex; flex-wrap: wrap; gap: 4px 14px; min-height: 20px; font: 400 14px var(--font-body); }
-.tr-req-slots b { font-weight: 700; }
-.tr-req-team { display: flex; flex-wrap: wrap; gap: 4px 10px; font: 600 14px var(--font-body); font-variant-numeric: tabular-nums; }
-.tr-req-team.bad { color: var(--accent-red); }
+/* the roster check under step 2: a row per rule, a column per team after the deal (red ✗ = breaks it) */
+.tr-check { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tr-check-wrap { max-width: 100%; overflow-x: auto; }
+.tr-check table { border-collapse: collapse; font: 400 14px var(--font-body); font-variant-numeric: tabular-nums; }
+.tr-check th, .tr-check td { padding: 5px 14px 5px 0; text-align: left; white-space: nowrap; }
+.tr-check td { min-width: 64px; text-align: center; font-weight: 700; }
+.tr-check thead th { font: 600 14px var(--font-body); text-align: center; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.tr-check thead th:first-child { font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; text-align: left; }
+.tr-check tbody th { font-weight: 500; }
+.tr-check tbody tr { border-top: 1px solid var(--border-subtle); }
+.tr-check .bad { color: var(--accent-red); }
+.tr-check-err { margin: 0; color: var(--accent-red); font: 600 14px var(--font-body); }
 .tr-btn.on { border-color: var(--accent); }
 .tr-deal-go { display: flex; flex-wrap: wrap; gap: 10px; }
 
@@ -99,7 +114,8 @@ button.tr-plate { cursor: pointer; }
   .tr-row { grid-template-columns: 44px 36px minmax(0, 1fr) 44px 44px; gap: 6px; }
   .tr-deal-cols { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .tr-deal-cols > .tr-swap { justify-self: start; transform: rotate(90deg); }
-  .tr-deal-go .tr-btn.primary { flex: 1; }
+  .tr-deal-go > .tr-btn.primary { flex: 1; }
+  .tr-deal-go > .tr-accept { flex: 1 1 100%; }
   .tr-dgets li { font-size: 14px; }
 }
 

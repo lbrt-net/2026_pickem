@@ -116,7 +116,9 @@ def test_owner_is_the_team_that_had_him_that_week(league):
     to B that day: week 1's games and box scores still show A; his week-2 game shows B."""
     from backend.fantasy_2026_27 import trades
     cur = league.cur
+    from tests.integration.conftest import fill_positions
     cur.execute("UPDATE fantasy_drafts SET status = 'complete' WHERE scenario = %s", (S,))
+    fill_positions(cur)
     league.commit()
     league.clock(date(2025, 10, 21))                    # g1: AAA and BBB play, pa1 locks into A's week 1, pb2 into B's
     ids = {}

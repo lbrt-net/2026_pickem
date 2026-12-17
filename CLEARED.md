@@ -21,7 +21,8 @@ League settings (re-cleared), Join (re-cleared), and after the row-font pass: Ma
 ## Trades — `/fantasy/2026_27/trades` (visual update 2026-12-14)
 - [ ] Every trade (open offers, League trades) = one tile: each team's side in its color, left | right, lit from above; the slash between them in the status's color with the date, the status mark and its label (Done, Offered, Accepted to the commissioner, Declined, Cancelled, Countered, Commissioner declined); players centered on their side on a broadcast name plate with MAX / AVG / GP as of the trade; motion shadow in his NBA team's color toward the split; buttons under the tile; phone: players stack, numbers stay
 - [ ] Two tabs: Make a trade | League trades (2026-12-17); League trades = Passed | All offers toggle; the Oct 18 setup tests (live 1–7) not shown
-- [ ] Deal box: roster requirements (spots + IR) and each team's count after the deal, red + reason when broken; Drop players only when needed; no instruction copy
+- [ ] Make a trade = steps: 1 Trade with · 2 Players + roster check (Players max 7, G / F / C / TM min 1, a column per team, red ✗) · 3 Send trade proposal; Drop players only when your side is over; no instruction copy
+- [ ] Offers for you: Review opens the same steps, proposer locked ("Offer from"); Accept original proposal (unchanged only, "Subject to commissioner approval") · Send back trade proposal (changed only) · Decline trade
 
 ## Player page — `/fantasy/2026_27/players/:id` (back 2026-10-14; from a name's new-tab link or the pop-up's "Player page →")
 - [ ] Header: card front (tier by career honors, team frame, All-NBA chrome) · stats panel · card back (wheel, trophy case)

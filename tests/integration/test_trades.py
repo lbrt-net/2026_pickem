@@ -1,9 +1,10 @@
 """Trades (2026-10-17): propose → accept → commissioner approves; both rosters must end up legal; nothing moves before
-approval; an approval that's no longer legal is refused. Slots here: G, F, C, Bench (4)."""
+approval; an approval that's no longer legal is refused. Slots here: G, F, C, Bench (4). Every test starts from
+fill_positions: A = pa1 G, xf F, pb1 C; B = pb2 G, pa2 F, xc C."""
 import pytest
 
 from backend.fantasy_2026_27 import trades
-from tests.integration.conftest import A, B, C, S
+from tests.integration.conftest import A, B, C, S, fill_positions
 
 ADMIN = {"is_admin": True, "discord_id": "admin"}
 
@@ -21,6 +22,11 @@ def team_of(cur, pid):
 
 def done_draft(cur):
     cur.execute("UPDATE fantasy_drafts SET status = 'complete' WHERE scenario = %s", (S,))
+    fill_positions(cur)
+
+
+def bench(cur, team, pid):
+    cur.execute("INSERT INTO fantasy_rosters (scenario, team_id, slot, player_id) VALUES (%s, %s, 'BENCH', %s)", (S, team, pid))
 
 
 def test_propose_accept_approve(league):
@@ -40,12 +46,29 @@ def test_propose_accept_approve(league):
 def test_illegal_roster_refused(league):
     cur = league.cur
     done_draft(cur)
-    cur.execute("INSERT INTO fantasy_rosters (scenario, team_id, slot, player_id) VALUES (%s, %s, 'BENCH', 'pc1')", (S, B))
-    r = trades.check(cur, S, A, B, [], ["pa2", "pb2", "pc1"], ())                      # A: 2 + 3 = 5 players, 4 spots
-    assert not r["from"]["ok"]
+    bench(cur, A, "xg")
+    bench(cur, B, "pc1")
+    r = trades.check(cur, S, A, B, [], ["pc1"], ())                                    # A: 4 + 1 = 5 players, 4 spots
+    assert not r["from"]["ok"] and r["from"]["problem"] == "over" and r["from"]["count"] == 5 and r["from"]["max"] == 4
     with pytest.raises(ValueError, match="your roster"):
-        trades.propose(cur, S, owner(cur, A), A, B, [], ["pa2", "pb2", "pc1"], [])
-    trades.propose(cur, S, owner(cur, A), A, B, [], ["pa2", "pb2", "pc1"], ["pa1"])     # dropping a guard makes it legal
+        trades.propose(cur, S, owner(cur, A), A, B, [], ["pc1"], [])
+    trades.propose(cur, S, owner(cur, A), A, B, [], ["pc1"], ["xg"])                     # dropping a guard makes it legal
+
+
+def test_every_team_keeps_a_g_f_c(league):
+    """Commissioner 2026-12-17: at least one G / F / C / TM on each side after the trade (this league has no TM spot)."""
+    cur = league.cur
+    done_draft(cur)
+    r = trades.check(cur, S, A, B, ["pb1"], ["pb2"], ())                               # A sends its only C
+    assert r["from"]["problem"] == "short" and r["from"]["has"] == {"G": True, "F": True, "C": False}
+    with pytest.raises(ValueError, match="your roster after the trade: no C"):
+        trades.propose(cur, S, owner(cur, A), A, B, ["pb1"], ["pb2"], [])
+    with pytest.raises(ValueError, match="their roster after the trade: no C"):     # dead on arrival: drops can't fix it
+        trades.propose(cur, S, owner(cur, A), A, B, [], ["xc"], [])                    # B's only C
+    bench(cur, B, "pc1")
+    bench(cur, A, "xg")
+    r = trades.check(cur, S, A, B, [], ["pc1"], ())
+    assert r["to"]["ok"] and r["from"]["problem"] == "over"                            # too many: their own drops fix it
 
 
 def test_only_the_right_people_act(league):
@@ -90,12 +113,13 @@ def test_ir_locked_player_not_tradeable(league):
 def test_drops_only_on_approval(league):
     cur = league.cur
     done_draft(cur)
-    cur.execute("INSERT INTO fantasy_rosters (scenario, team_id, slot, player_id) VALUES (%s, %s, 'BENCH', 'pc1')", (S, B))
-    tid = trades.propose(cur, S, owner(cur, A), A, B, [], ["pa2", "pb2", "pc1"], ["pa1"])
+    bench(cur, A, "xg")
+    bench(cur, B, "pc1")
+    tid = trades.propose(cur, S, owner(cur, A), A, B, [], ["pc1"], ["xg"])
     trades.respond(cur, S, owner(cur, B), tid, "accept")
-    assert team_of(cur, "pa1")[0] == A                                                  # the drop waits for approval
+    assert team_of(cur, "xg")[0] == A                                                   # the drop waits for approval
     trades.decide(cur, S, ADMIN, tid, False)
-    assert team_of(cur, "pa1")[0] == A                                                  # rejected: never dropped
+    assert team_of(cur, "xg")[0] == A                                                   # rejected: never dropped
 
 
 def test_traded_player_locked_on_his_old_team_goes_to_waivers_when_dropped(league):

@@ -6,7 +6,8 @@
   now), Reject ends it.
 - Drops in a trade happen only when it's approved. IR-locked players can't be traded until his last IR week.
 - Legal = the same rule as an add/drop checkout (transactions.py): not over the league's spot count and every player
-  has a spot he's eligible for. Everyone in the league sees every trade.
+  has a spot he's eligible for; and (commissioner, 2026-12-17) each team keeps at least one G, F, C and TM after the
+  trade, so it can fill every starting spot. Everyone in the league sees every trade.
 - Applying: history is etched first (like a checkout), traded players move to their new team (re-seated to fit), the
   drops are real drops (logged, onto waivers). Logged as adds / drops "via trade" for each team.
 """
@@ -16,10 +17,13 @@ from psycopg2.extras import Json
 
 from . import etch as etch_mod
 from .engine import as_of, league, weeks_for_league
+from .lineup import eligible
 from .transactions import _draft_done, _entities, _seat, _team, _why_not
 from .weeks import league_settings
 
 OPEN = ("proposed", "accepted")
+NEED = ("G", "F", "C", "TEAM")              # starting spots every team keeps at least one player for
+LABEL = {"G": "G", "F": "F", "C": "C", "TEAM": "TM"}
 
 
 def init_schema(cur) -> None:
@@ -47,12 +51,24 @@ def _roster(cur, scenario, team_id):
     return etch_mod.live_rosters(cur, scenario, team_id).get(team_id, [])
 
 
+def _has(after, slots):
+    """Which of the league's G / F / C / TEAM spots this roster can fill (a player has one position, so any one will do)."""
+    return {k: any(eligible(e, k) for e in after) for k in NEED if slots.get(k)}
+
+
 def _side(cur, scenario, slots, roster, out_ids, in_ids, drops):
-    """One team's roster after sending out_ids, receiving in_ids and dropping drops: (seat or None, error)."""
+    """One team's roster after sending out_ids, receiving in_ids and dropping drops: (seat or None, error, problem, after).
+    problem: "who" (a player can't go: gone, IR-locked, twice), "short" (no G / F / C / TM left), "over" (too many or
+    doesn't fit; the team's own drops fix it)."""
     mine = {e["id"]: e for e in roster}
+    gone = set(out_ids) | set(drops)
+    kept = [e for e in roster if e["id"] not in gone and e["slot"] != "IR"]
+    info = _entities(cur, list(in_ids))
+    new = [info[i] for i in in_ids if i in info]
+    after = kept + new
     for i in list(out_ids) + list(drops):
         if i not in mine:
-            return None, "a player in this trade is no longer on that team"
+            return None, "a player in this trade is no longer on that team", "who", after
     # IR (commissioner, 2026-10-17): a player locked on IR through week N can't be traded or dropped until the next
     # roster lock is the week he's free, i.e. from week N on (locked through week 4: not in week 1; yes once week 4 is under way)
     week_now = None
@@ -62,27 +78,29 @@ def _side(cur, scenario, slots, roster, out_ids, in_ids, drops):
             from .lineup import ir_lock_week
             week_now = ir_lock_week(cur, scenario) if week_now is None else week_now
             if week_now < e["ir_until"]:
-                return None, f"{e['name']} is locked on IR through Week {e['ir_until']} — tradeable from Week {e['ir_until']}"
+                return None, f"{e['name']} is locked on IR through Week {e['ir_until']} — tradeable from Week {e['ir_until']}", "who", after
     if set(out_ids) & set(drops):
-        return None, "the same player is both traded and dropped"
-    gone = set(out_ids) | set(drops)
-    kept = [e for e in roster if e["id"] not in gone and e["slot"] != "IR"]
-    info = _entities(cur, list(in_ids))
-    new = [info[i] for i in in_ids if i in info]
+        return None, "the same player is both traded and dropped", "who", after
     if len(new) != len(in_ids):
-        return None, "unknown player in this trade"
-    if len(kept) + len(new) > sum(slots.values()):
-        return None, _why_not(kept + new, slots)
+        return None, "unknown player in this trade", "who", after
+    short = [LABEL[k] for k, ok in _has(after, slots).items() if not ok]
+    if short:
+        return None, "no " + " or ".join(short), "short", after
+    if len(after) > sum(slots.values()):
+        return None, _why_not(after, slots), "over", after
     seat = _seat(kept, new, slots)
-    return (seat, None) if seat is not None else (None, _why_not(kept + new, slots))
+    return (seat, None, None, after) if seat is not None else (None, _why_not(after, slots), "over", after)
 
 
 def check(cur, scenario, from_team, to_team, give, get, from_drops=(), to_drops=()) -> dict:
-    """Both sides' legality: {from: {ok, error}, to: {ok, error}}."""
+    """Both sides after the trade: {from: {ok, error, problem, count, max, has: {G, F, C, TEAM: bool}}, to: {...}}."""
     slots = league_settings(cur, scenario)["roster_slots"]
-    a, ea = _side(cur, scenario, slots, _roster(cur, scenario, from_team), give, get, from_drops)
-    b, eb = _side(cur, scenario, slots, _roster(cur, scenario, to_team), get, give, to_drops)
-    return {"from": {"ok": a is not None, "error": ea}, "to": {"ok": b is not None, "error": eb}}
+    out = {}
+    for k, team, o, i, d in (("from", from_team, give, get, from_drops), ("to", to_team, get, give, to_drops)):
+        seat, err, problem, after = _side(cur, scenario, slots, _roster(cur, scenario, team), o, i, d)
+        out[k] = {"ok": seat is not None, "error": err, "problem": problem, "count": len(after),
+                  "max": sum(slots.values()), "has": _has(after, slots)}
+    return out
 
 
 def _ids(xs):
@@ -110,8 +128,8 @@ def propose(cur, scenario, user, from_team, to_team, give, get, drops) -> int:
     r = check(cur, scenario, from_team, to_team, give, get, drops, ())
     if not r["from"]["ok"]:
         raise ValueError(f"your roster after the trade: {r['from']['error']}")
-    if r["to"]["error"] == "a player in this trade is no longer on that team":
-        raise ValueError(r["to"]["error"])
+    if r["to"]["problem"] in ("who", "short"):          # "over" is theirs to fix with drops when they accept
+        raise ValueError(f"their roster after the trade: {r['to']['error']}")
     cur.execute("""INSERT INTO fantasy_trades (scenario, from_team, to_team, give, get, from_drops, status, created_by)
                    VALUES (%s, %s, %s, %s, %s, %s, 'proposed', %s) RETURNING id""",
                 (scenario, from_team, to_team, Json(give), Json(get), Json(drops), user.get("discord_id")))
@@ -159,8 +177,8 @@ def decide(cur, scenario, user, trade_id, approve: bool) -> None:
         return
     slots = league_settings(cur, scenario)["roster_slots"]
     ra, rb = _roster(cur, scenario, t["from_team"]), _roster(cur, scenario, t["to_team"])
-    sa, ea = _side(cur, scenario, slots, ra, t["give"], t["get"], t["from_drops"])
-    sb, eb = _side(cur, scenario, slots, rb, t["get"], t["give"], t["to_drops"])
+    sa, ea, *_ = _side(cur, scenario, slots, ra, t["give"], t["get"], t["from_drops"])
+    sb, eb, *_ = _side(cur, scenario, slots, rb, t["get"], t["give"], t["to_drops"])
     if sa is None or sb is None:
         raise ValueError(f"can't go through now: {ea or eb}")
     _apply(cur, scenario, user, t, ra, rb, sa, sb)

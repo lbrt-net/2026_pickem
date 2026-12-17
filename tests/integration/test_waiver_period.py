@@ -34,7 +34,9 @@ def test_claim_order_frozen_inside_a_period(league):
 def test_trade_moves_carry_via_trade(league):
     """A traded player reads 'trade' — never a free-agent add — on the Transaction Log, the player page and Home."""
     cur = league.cur
+    from tests.integration.conftest import fill_positions
     cur.execute("UPDATE fantasy_drafts SET status = 'complete' WHERE scenario = %s", (S,))
+    fill_positions(cur)
     cur.execute("SELECT id, owner_user_id FROM fantasy_teams WHERE scenario = %s", (S,))
     own = {r["id"]: {"discord_id": r["owner_user_id"]} for r in cur.fetchall()}
     tid = trades.propose(cur, S, own[A], A, B, ["pa1"], ["pb2"], [])
