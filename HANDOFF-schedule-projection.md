@@ -71,4 +71,3 @@ NBA's CDN (headshots/logos) blocks headless Chrome's default one.
 - Design rules: DESIGN.md (gold = you, orange = primary, display font only for big numbers, no
   dim text, phones designed too).
 - Stage only your own files (parallel sessions); never `git add -A`.
-- Update CLEARED.md (add unchecked items) when you change a page.

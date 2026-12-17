@@ -11,7 +11,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Push only to `fantasy-rebuild`. `main` deploys pickem.lbrt.net, which uses the same database.
 **Read `DATA.md` before adding anything that shows a player's team / position / projection / owner / draft pick** — one source per fact, and the check that proves every page agrees.
 **Read `NIGHTLY.md` before touching NBA data loaders** — the overnight box score + play-by-play job (design; what the site needs, from where, in what order).
-**`CLEARED.md`** tracks which pages/variants the commissioner has tested and signed off on. Only the user clears items; un-check an item when a change touches it.
 
 ## What this is
 

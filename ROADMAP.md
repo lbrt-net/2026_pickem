@@ -164,7 +164,7 @@ estimate until 2025-26 lineups are built), expected and actual points per shot e
 300, a stacked shot-diet bar, every column sortable, best/worst-first toggle. Click a row for his shot chart: SVGs
 drawn by `nba-pipeline/models/shot_chart_batch.py`, stored in `nba_shot_charts`, uploaded with
 `scripts/upload_shot_charts.py --season 2025-26 --dir ../nba-pipeline/data/processed/2025_26/shot_charts`.
-Not cleared yet (CLEARED.md). Next: exact possessions from lineups; per-type and per-zone leaders; a 2026-27
+Next: exact possessions from lineups; per-type and per-zone leaders; a 2026-27
 season once it has shots; a Stats entry in the top-bar product switcher instead of only the landing button.
 
 Model update (2026-10-15, evening): v9 = v7 + the play's context (transition / semi-transition / half-court /

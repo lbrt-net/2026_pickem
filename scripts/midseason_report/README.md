@@ -78,4 +78,4 @@ open it and collapse the others**. One short line at most — no sentences, no e
   rebuilt only by restat — same as weekly recaps.
 - Frontend: a tab on Recap; reuse PlayerCard / TeamIcon / headshot helpers instead of embedded images; award cards
   as one component (open winner + clickable rows).
-- Add to DECISIONS.md (each award's rule above) and CLEARED.md when it lands.
+- Add to DECISIONS.md (each award's rule above) when it lands.
