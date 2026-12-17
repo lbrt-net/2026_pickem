@@ -37,6 +37,12 @@ week), then the projection. A week to come shows its games and projection, as be
 (110 px, one line per row): short week names ("Week 18", "Championship"; the dates tell the two legs apart), and a
 name or game list too long for its cell shrinks its own type instead of wrapping. The dot chart is unchanged.
 *Protected by:* none.
+2026-12-16 (Jimmy Butler, out all season): a player with no game played this season has his team's finished games
+as missed in his game log, not still to come (every one had been "to come", so the strip drew his played weeks as weeks
+not started: games + projection, e.g. "3 games 32.0" for a week he sat). A week he played none of so far, with the rest
+of it inside his current Out (back after its last game to come, or no return date), is red "Out" in place of the
+projection, like a week ruled out ahead of time. *Protected by:*
+`test_player_page.py::test_no_games_yet_this_season_finished_games_are_missed`.
 
 ## NBA Games page
 

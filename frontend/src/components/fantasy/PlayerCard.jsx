@@ -153,18 +153,22 @@ const STRIP_BEFORE = { 8: 3, 4: 1 }; // weeks on screen → played weeks shown b
 // one line per cell: "Week 18" (the dates show it runs 2 weeks), "Championship" (each leg has its own dates)
 const wkName = w => (w.kind === "regular" ? `Week ${w.week}` : (w.label || `Week ${w.week}`).split(" · ")[0]);
 const fpText = v => (Number.isInteger(v) ? String(v) : v.toFixed(1)).replace("-", "−");
-function ScheduleStrip({ proj, weeks, games }) {
+function ScheduleStrip({ proj, weeks, games, inj }) {
   const ref = useRef(null);
   const drag = useRef(null);
   const [edge, setEdge] = useState({ l: false, r: false });
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
   const byWeek = Object.fromEntries((proj?.weeks || []).map(w => [w.week, w]));
-  const done = {}, left = {};
+  const done = {}, left = {}, lastLeft = {};
   for (const g of games || []) {
     if (g.week == null) continue;
-    if (g.up) left[g.week] = (left[g.week] || 0) + 1;
+    if (g.up) { left[g.week] = (left[g.week] || 0) + 1; if (!(lastLeft[g.week] > g.date)) lastLeft[g.week] = g.date; }
     else (done[g.week] ||= []).push(g);
   }
+  // 2026-12-16 (Jimmy Butler, out all season): a week he played none of so far, with the rest of it inside his current
+  // Out (back after its last game to come, or no return date), is red "Out" like a week ruled out ahead of time
+  const outNow = injuryKind(inj) === "out";
+  const sat = (w, fps) => !fps.length && (!left[w.week] || (outNow && !(inj.return_date && inj.return_date <= lastLeft[w.week])));
   const list = (weeks || []).filter(w => byWeek[w.week] || done[w.week]);
   const nowIdx = list.findIndex(w => w.end >= today);
 
@@ -278,13 +282,14 @@ function ScheduleStrip({ proj, weeks, games }) {
           const fps = rows.filter(g => g.fp != null).map(g => g.fp);
           const seq = rows.map(g => (g.fp != null ? fpText(g.fp) : "out"));
           if (left[w.week]) seq.push(`${left[w.week]} left`);
+          const gone = sat(w, fps);
           return (
-            <div key={w.week} className={cls}>
+            <div key={w.week} className={gone ? `pc-wk out${i === nowIdx && w.start <= today ? " now" : ""}` : cls}>
               <span className="pc-wk-l" title={w.label}>{wkName(w)}</span>
               <span className="pc-wk-d">{range(w.start, w.end)}</span>
               <b>{fps.length ? f1(Math.max(...fps)) : "—"}</b>
               <span className="pc-wk-g pc-wk-fp">{seq.join("\u200a·\u200a")}</span>
-              <span className="pc-wk-p">{projText}</span>
+              <span className="pc-wk-p">{gone ? "Out" : projText}</span>
             </div>
           );
         })}
@@ -478,7 +483,7 @@ export default function PlayerCardHost({ initialId = null }) {
         {page && <div className="ppg pc-ppg" dangerouslySetInnerHTML={statsHtml} />}
         {page === undefined && <div className="pc-loading" aria-busy="true" />}
         {page && <SeasonMini page={page} />}
-        {page && <ScheduleStrip key={id} proj={proj} weeks={settings?.weeks} games={page.glog?.[leagueSeason]} />}
+        {page && <ScheduleStrip key={id} proj={proj} weeks={settings?.weeks} games={page.glog?.[leagueSeason]} inj={inj} />}
         {injuryKind(inj) && (
           <dl className="pc-inj">
             <dt>Status</dt><dd><b className={`inj-word ${injuryKind(inj)}`}>{injuryWord(inj)}</b>{inj.injury ? ` · ${inj.injury}` : ""}</dd>

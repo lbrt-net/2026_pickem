@@ -85,3 +85,26 @@ def test_actual_only_never_mixes_preseason(league, monkeypatch):
     player_page._cache.clear()
     h = player_page.build(league.cur, S, "pa1", None, None, False, actual=True)["header"]
     assert "blend" not in h and h["max"] == max(g[0] for g in h["games"])
+
+
+def test_no_games_yet_this_season_finished_games_are_missed(league, monkeypatch):
+    """2026-12-16 (Jimmy Butler, out all season): a player with no game played this season gets his team's finished
+    games as missed, not still to come — the pop-up's week strip had drawn his past weeks as weeks not started."""
+    cur = league.cur
+    monkeypatch.setattr(player_page, "LIVE", "2025-26")
+    cur.execute("""INSERT INTO nba_games (game_id, season, game_type, game_date, status, home_team, away_team)
+                   VALUES ('g5', '2025-26', 'regular', '2025-10-30', 'scheduled', 'AAA', 'BBB')""")
+    for pid in ("pz1", "pz2"):
+        cur.execute("INSERT INTO fantasy_players (id, name, position, nba_team) VALUES (%s, %s, 'F', 'AAA')", (pid, pid))
+    # pz2 is in g1's box score, inactive; pz1 never in a box score (his team's schedule)
+    cur.execute("""INSERT INTO nba_player_games (game_id, player_id, season, player_name, team, starter, minutes, dnp_reason)
+                   VALUES ('g1', 'pz2', '2025-26', 'pz2', 'AAA', FALSE, 0, 'INACTIVE_INJURY')""")
+    league.commit()
+    def page(pid):  # in the pool (no games played this season: the page is built from his pool row)
+        player_page._cache.clear()
+        return player_page.build(cur, S, pid, {"name": pid, "nba_team": "AAA", "position": "F"}, None, False)
+    for pid in ("pz1", "pz2"):
+        rows = page(pid)["glog"]["2025-26"]
+        assert [r["date"] for r in rows] == ["2025-10-21", "2025-10-23", "2025-10-30"]
+        assert all(r.get("out") for r in rows[:2]) and not any("up" in r for r in rows[:2]) and rows[2].get("up") == 1
+    assert page("pz2")["glog"]["2025-26"][0]["out"] != "Did not play"  # the box score's reason

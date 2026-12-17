@@ -498,11 +498,20 @@ def build(cur, scenario: str, player_id: str, pool_row: dict | None, owner: dict
         if s_name == LIVE:
             if LIVE in played_in:
                 glog[LIVE] = season_log(cur, player_id, LIVE, mine[LIVE], live_weeks)
-            elif team:
-                glog[LIVE] = [{"date": g["game_date"].isoformat(), "opp": g["away_team"] if g["home_team"] == team else g["home_team"],
-                               "home": g["home_team"] == team, "up": 1,
-                               "week": (week_for(live_weeks, g["game_date"]) or {}).get("week") if live_weeks else None}
-                              for g in _team_games(cur, LIVE, team)]
+            else:
+                # no game played yet this season (2026-12-16, Jimmy Butler, out all season): his team's finished games
+                # are missed, not still to come — every GSW game had been "to come", so the pop-up's week strip drew
+                # his past weeks as weeks not started (games + projection). Box score rows give the team and reason.
+                glog[LIVE] = season_log(cur, player_id, LIVE, {"games": [], "summ": {"best_ids": []}}, live_weeks)
+                if not glog[LIVE] and team:  # never in a box score this season: his team's schedule
+                    glog[LIVE] = [{"date": g["game_date"].isoformat(), "opp": g["away_team"] if g["home_team"] == team else g["home_team"],
+                                   "home": g["home_team"] == team,
+                                   **({"out": _dnp_text(None)} if g["status"] == "final"
+                                      else {"out": g["status"].capitalize()} if g["status"] in ("postponed", "cancelled") else {"up": 1}),
+                                   "week": (week_for(live_weeks, g["game_date"]) or {}).get("week") if live_weeks else None}
+                                  for g in _team_games(cur, LIVE, team)]
+                if not glog[LIVE]:
+                    del glog[LIVE]
         elif s_name in played_in:
             glog[s_name] = season_log(cur, player_id, s_name, mine[s_name], sds[s_name]["weeks"])
 
