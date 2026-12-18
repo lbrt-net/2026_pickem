@@ -9,7 +9,7 @@ import "./Scoring.css";
 
 // Rules (sidebar "Rules", /scoring). 2026-12-17 (commissioner: "focus on large easily readable graphics and move the small
 // text to details and collapse them"; "some things need to be explicit like roster requirements"; no "Your week"-style
-// labels): every section is named for a rule (Roster, Scoring, Locks, IR, Waivers, Trades, Season, Prizes, Draft), shows
+// labels): every section is named for a rule (Roster with its roster lock, Scoring, IR, Waivers, Trades, Season, Prizes, Draft), shows
 // the rule as a big graphic (spots, point values, the lock day, IR weeks, waiver days, trade steps and roster minimums,
 // the season and bracket, prize money), and keeps all smaller text in rows that open on click (<details>). No small
 // letter-spaced caps labels. Every number comes from the league: GET /scoring (rules; the calculator is scored by POST
@@ -21,7 +21,7 @@ const INPUTS = [
   ["pts", "PTS"], ["fgm", "FGM"], ["fga", "FGA"], ["fg3m", "3PM"], ["ftm", "FTM"], ["fta", "FTA"], ["oreb", "OREB"],
   ["dreb", "DREB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tov", "TO"], ["blkd", "BLKD"], ["clutch_pts", "Clutch"],
 ];
-const SECTIONS = [["roster", "Roster"], ["scoring", "Scoring"], ["locks", "Locks"], ["ir", "IR"], ["waivers", "Waivers"], ["trades", "Trades"], ["season", "Season"], ["prizes", "Prizes"], ["draft", "Draft"], ["glossary", "Glossary"]];
+const SECTIONS = [["roster", "Roster"], ["scoring", "Scoring"], ["ir", "IR"], ["waivers", "Waivers"], ["trades", "Trades"], ["season", "Season"], ["prizes", "Prizes"], ["draft", "Draft"], ["glossary", "Glossary"]];
 const SCHEDULES = { balanced: "Balanced: every team's opponents average about the same strength, going by each manager's win % over the last 3 seasons.", round_robin: "Round robin: everyone plays everyone, then again." };
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const GAME_DAYS = [1, 3, 5]; // the lock picture's made-up schedule: Tue, Thu, Sat
@@ -182,11 +182,27 @@ export default function Scoring() {
                 ))}
                 {Array.from({ length: s.ir_slots || 0 }, (_, i) => <div key={`ir${i}`} className={`ru-spot ir${i === 0 ? " gap" : ""}`}><b>IR</b><span>Injured</span></div>)}
               </div>
-              <p className="ru-say">{`${spots.length} players${s.ir_slots ? ` + ${s.ir_slots} IR` : ""}. Only starters score.`}</p>
+              <p className="ru-say">Minimum 1 G, F, C and TM. Flex and Bench can be anyone. Only starters score.</p>
             </>}
             <Fine items={[
-              ["Who fits where", "G, F and C take a player listed at that position (one position per player). TM takes an NBA team. FLX takes any player or NBA team. Bench takes anyone."],
-              ["After every move", "Your roster has to fit: no more players than spots, and everyone in a spot he fits. Going under is fine."],
+              ["Common strategy", "A backup G, F and C, so 2 of each, and only 1 NBA team, since teams aren't injury prone."],
+              [`Fewer than ${spots.length || 7} players`, `You can roster fewer than ${spots.length || 7}. You can't make an illegal roster (more than ${spots.length || 7}, or a player with no spot he can play) through waivers, free agents, trades or moving players out of IR.`],
+            ]} />
+
+            <h3 className="ru-h3 part">Roster lock</h3>
+            <div className="ru-days">
+              {DAYS.map((d, i) => (
+                <div key={d} className={`ru-day${i >= firstGame ? " locked" : ""}${GAME_DAYS.includes(i) ? " game" : ""}`}>
+                  <span>{d}</span>
+                  {i === firstGame ? <span className="ru-lockday">{LOCK}<i className="ru-ball" aria-label="first game" /></span> : GAME_DAYS.includes(i) ? <i className="ru-ball" aria-label="game" /> : null}
+                </div>
+              ))}
+            </div>
+            <p className="ru-say">{`Each player locks ${lockMin} minutes before his first game of the week, until next week.`}</p>
+            <Fine items={[
+              ["Empty spots", "A spot with nobody in it, or whose player has no game that week, locks when the week's last NBA team plays its first game."],
+              ["Adding someone mid-week", "If his first game this week hasn't started, he can go into an open spot he fits this week. If it has, he starts next week."],
+              ["Dropping someone", "Anyone, any time, locked or not, except a player locked on IR. If he'd already locked this week, he still counts for you this week."],
             ]} />
           </Section>
 
@@ -233,24 +249,7 @@ export default function Scoring() {
             ]} />
           </Section>
 
-          <Section id="locks" n={3} title="Locks">
-            <div className="ru-days">
-              {DAYS.map((d, i) => (
-                <div key={d} className={`ru-day${i >= firstGame ? " locked" : ""}${GAME_DAYS.includes(i) ? " game" : ""}`}>
-                  <span>{d}</span>
-                  {i === firstGame ? <span className="ru-lockday">{LOCK}<i className="ru-ball" aria-label="first game" /></span> : GAME_DAYS.includes(i) ? <i className="ru-ball" aria-label="game" /> : null}
-                </div>
-              ))}
-            </div>
-            <p className="ru-say">{`Each player locks ${lockMin} minutes before his first game of the week, until next week.`}</p>
-            <Fine items={[
-              ["Empty spots", "A spot with nobody in it, or whose player has no game that week, locks when the week's last NBA team plays its first game."],
-              ["Adding someone mid-week", "If his first game this week hasn't started, he can go into an open spot he fits this week. If it has, he starts next week."],
-              ["Dropping someone", "Anyone, any time, locked or not, except a player locked on IR. If he'd already locked this week, he still counts for you this week."],
-            ]} />
-          </Section>
-
-          <Section id="ir" n={4} title="IR">
+          <Section id="ir" n={3} title="IR">
             <div className="ru-irweeks">
               {Array.from({ length: irWeeks }, (_, i) => <div key={i} className="on"><b>Wk {2 + i}</b><span>IR</span></div>)}
               <div><b>Wk {2 + irWeeks}</b><span>Back</span></div>
@@ -271,7 +270,7 @@ export default function Scoring() {
             ]} />
           </Section>
 
-          <Section id="waivers" n={5} title="Waivers">
+          <Section id="waivers" n={4} title="Waivers">
             <div className="ru-lanes">
               <div className="ru-lane"><div className="ru-cell"><b>Free agent</b></div><span className="ru-arrow" aria-hidden="true">→</span><div className="ru-cell now"><b>Yours now</b></div></div>
               <div className="ru-lane"><div className="ru-cell"><b>Dropped</b></div><span className="ru-arrow" aria-hidden="true">→</span><div className="ru-cell wait"><b>{plural(waiverDays, "day")}</b><span>on waivers</span></div><span className="ru-arrow" aria-hidden="true">→</span><div className="ru-cell"><b>Best claim</b><span>wins him</span></div></div>
@@ -285,7 +284,7 @@ export default function Scoring() {
             ]} />
           </Section>
 
-          <Section id="trades" n={6} title="Trades">
+          <Section id="trades" n={5} title="Trades">
             <div className="ru-steps">
               <div><b>1</b><span>You send it</span></div>
               <div><b>2</b><span>They accept</span></div>
@@ -309,7 +308,7 @@ export default function Scoring() {
             ]} />
           </Section>
 
-          <Section id="season" n={7} title="Season">
+          <Section id="season" n={6} title="Season">
             {s && <>
               <div className="ru-card">
                 <div className="ru-season" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
@@ -346,7 +345,7 @@ export default function Scoring() {
             ]} />}
           </Section>
 
-          <Section id="prizes" n={8} title="Prizes">
+          <Section id="prizes" n={7} title="Prizes">
             {prize && <>
               <div className="ru-tiles five">
                 <div className="ru-tile"><b>{money(prize.pool)}</b><span>in the pot</span></div>
@@ -361,7 +360,7 @@ export default function Scoring() {
             </>}
           </Section>
 
-          <Section id="draft" n={9} title="Draft">
+          <Section id="draft" n={8} title="Draft">
             {s && <>
               <div className="ru-tiles">
                 <div className="ru-tile"><b>{auction ? "Auction" : TYPE_NAMES[s.draft_type] || s.draft_type}</b><span>draft</span></div>
@@ -380,7 +379,7 @@ export default function Scoring() {
             </>}
           </Section>
 
-          <Section id="glossary" n={10} title="Glossary">
+          <Section id="glossary" n={9} title="Glossary">
             <Fine items={glossary} />
           </Section>
         </div>

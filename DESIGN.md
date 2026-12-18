@@ -130,8 +130,8 @@ Picture (your upload / your Discord picture / an icon on your color) and Color; 
 left. Then Notifications, then Leave the league (red button under its sentence).
 
 ## Rules page (2026-12-17, commissioner)
-- **Sections are named after the rule** (Roster, Scoring, Locks, IR, Waivers, Trades, Season, Prizes, Draft,
-  Glossary), never a theme like "Your week".
+- **Sections are named after the rule** (Roster with its roster lock, Scoring, IR, Waivers, Trades, Season, Prizes,
+  Draft, Glossary), never a theme like "Your week".
 - **Each section leads with a big graphic** (the spots, best game → week, the lock day, the IR weeks, the
   waiver lanes, the trade steps, the prize tiles) and **one big sentence**. All fine print sits in
   click-to-open rows under it, the glossary too. No small text out in the open, no small spaced capitals.

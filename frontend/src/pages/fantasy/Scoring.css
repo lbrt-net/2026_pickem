@@ -12,6 +12,7 @@
 .ru-n { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 34px; background: var(--accent); color: var(--accent-ink);
   clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); font: 800 var(--fs-2xl) var(--font-display); }
 .ru-h3 { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font: 700 var(--fs-xl)/1.2 var(--font-body); }
+.ru-h3.part { margin-top: 26px; font-size: var(--fs-2xl); }
 .ru-say { margin: 0; max-width: 60ch; font: 600 var(--fs-xl)/1.4 var(--font-body); }
 
 /* position marks: say in words which spots a list is for */
