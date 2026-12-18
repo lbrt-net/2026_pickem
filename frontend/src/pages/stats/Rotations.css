@@ -1,6 +1,4 @@
 /* /stats/lineups: the rotation visualizer — controls, the team line, the canvas heatmap */
-.rt-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
-.rt-bar select, .rt-bar input { height: 32px; padding: 0 8px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font: 500 14px var(--font-body); }
 .rt-dates { display: inline-flex; align-items: center; gap: 6px; font: 600 14px var(--font-body); }
 .rt-cond { display: inline-flex; gap: 4px; align-items: center; padding: 3px; border: 1px solid var(--border); background: var(--surface); }
 .rt-cond button { height: 28px; width: 28px; border: 0; background: var(--surface-3); color: var(--text); font: 700 16px var(--font-body); cursor: pointer; }
@@ -14,16 +12,24 @@
 .rt-wrap { width: 100%; overflow-x: auto; background: var(--surface); border-radius: 12px; padding: 10px 12px; box-sizing: border-box; }
 .rt-wrap canvas { display: block; }
 .rt-tip { position: fixed; pointer-events: none; z-index: 60; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font: 500 13px var(--font-body); max-width: 300px; }
-/* 2026-12-17: trade buttons, the garbage-time switch, Trends (last 10 vs the 10 before) */
-.rt-trades { flex-wrap: wrap; }
-.rt-trades button:disabled { opacity: 0.45; cursor: default; }
-.rt-trend > p { margin: 6px 0; font: 500 var(--fs-base) var(--font-body); }
-.rt-sig { margin-bottom: 12px !important; }
-.rt-tw { width: 100%; overflow-x: auto; background: var(--surface); border-radius: 12px; padding: 6px 12px; box-sizing: border-box; margin: 10px 0 16px; }
-.rt-t { border-collapse: collapse; width: 100%; font: 500 var(--fs-base) var(--font-body); white-space: nowrap; }
-.rt-t th { text-align: left; font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-.rt-t td { padding: 6px 10px; border-bottom: 1px solid var(--border-subtle); }
-.rt-t tr:last-child td { border-bottom: 0; }
-.rt-t td.rt-sigc { background: var(--surface-3); font-weight: 800; }
+/* 2026-12-17 (commissioner): three levels — 1 team (big), 2 Rotation | Trends (tabs), 3 filters (one quiet panel, small
+   controls, one per line: dates, garbage time, trades, players) */
+.rt-team { display: flex; align-items: center; gap: 12px; margin: 14px 0 10px; }
+.rt-team img { width: 44px; height: 44px; }
+.rt-team select { height: 44px; padding: 0 12px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font: 800 22px var(--font-body); }
+.rt-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin: 0 0 12px; }
+.rt-tabs button { height: 42px; padding: 0 22px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: transparent; color: var(--text); font: 600 17px var(--font-body); cursor: pointer; }
+.rt-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 800; }
+.rt-filters { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; margin: 0 0 6px; background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 10px; }
+.rt-frow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rt-filters select, .rt-filters input { height: 28px; padding: 0 6px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font: 500 13px var(--font-body); }
+.rt-filters .rt-dates { font: 600 13px var(--font-body); }
+.rt-filters .rb-seg { flex-wrap: wrap; padding: 2px; }
+.rt-filters .rb-seg button { height: 24px; padding: 0 10px; font-size: 13px; }
+.rt-filters .rb-seg button:disabled { opacity: 0.45; cursor: default; }
+.rt-filters .rt-add { height: 28px; padding: 0 10px; font-size: 13px; }
+.rt-filters .rt-cond button { height: 22px; width: 22px; font-size: 14px; }
+.rt-head > span { white-space: nowrap; }
 .rt-head > span.rt-legend { white-space: normal; flex-wrap: wrap; margin-left: 0; }
 @media (min-width: 900px) { .rt-head > span.rt-legend { margin-left: auto; } }
+.rt-lg { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }

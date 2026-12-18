@@ -200,8 +200,12 @@ the nightly. Next: adjusted plus-minus with the leverage-based attribution in `n
 - **No garbage time**: each moment averages only the games not yet in garbage time at that moment. The rule is the one
   in `nba-pipeline/analysis/EPA.md`: lead 14+ with ≤ 3:00 left, 18+ with ≤ 6:00, 23+ with ≤ 12:00, or the leader's
   bench pull; from then to the end of regulation. It covers 196 of 395 games so far.
-- **Trends**: the last 10 of the chosen games vs the 10 before, comparing games, minutes, starts, the last 5 minutes and
-  five-man units. A change is marked when a two-sided permutation test gives p ≤ 0.05.
+- **Trends**: the same grid as Rotation, but colored by the change in how often each player is on the floor at each
+  moment: the last 10 of the chosen games vs the 10 before. Red = more, blue = less. Garbage time is always out. Full
+  color = significant (permutation test on the 2.5-minute window, p ≤ 0.05); the rest is faint. The row label is
+  minutes per team game, before → after, with ▲/▼ when that change is significant.
+- Control levels (commissioner): 1 team (big) · 2 Rotation | Trends (tabs) · 3 one quiet filter panel (dates, garbage
+  time, trades, player filters).
 
 ## Stats: nightly refresh for 2026-27 (rigged 2026-10-15)
 
