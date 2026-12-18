@@ -192,6 +192,17 @@ progress), with on/off for single players; group size toggle, team filter, sorta
 Keyed on player ids, names attached by id. Data `GET /nba/stats/lineups` from nba-pipeline `models/lineups.py`, in
 the nightly. Next: adjusted plus-minus with the leverage-based attribution in `nba-pipeline/analysis/LEVERAGE.md`.
 
+**Lineups page = the rotation visualizer** (`/stats/nba/lineups`, data `rot:<season>:<team>` from nba-pipeline
+`models/rotations.py` in the nightly). Added 2026-12-17 (commissioner):
+- **Trade buttons** per team-season: Whole season / Before / After each in-season trade that moved a player in the
+  team's top 10 in minutes for it. Official dates and players come from nba.com's player movement feed: a row per
+  game day in the 2026-27 manifest (`nba_api_tests/data/playermovement/`). The WNBA has no such feed, so no buttons.
+- **No garbage time**: each moment averages only the games not yet in garbage time at that moment. The rule is the one
+  in `nba-pipeline/analysis/EPA.md`: lead 14+ with ≤ 3:00 left, 18+ with ≤ 6:00, 23+ with ≤ 12:00, or the leader's
+  bench pull; from then to the end of regulation. It covers 196 of 395 games so far.
+- **Trends**: the last 10 of the chosen games vs the 10 before, comparing games, minutes, starts, the last 5 minutes and
+  five-man units. A change is marked when a two-sided permutation test gives p ≤ 0.05.
+
 ## Stats: nightly refresh for 2026-27 (rigged 2026-10-15)
 
 Shooting and Playmaking refresh every night at 05:30 Central from the commissioner's Mac (launchd →

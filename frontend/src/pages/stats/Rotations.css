@@ -5,7 +5,8 @@
 .rt-cond { display: inline-flex; gap: 4px; align-items: center; padding: 3px; border: 1px solid var(--border); background: var(--surface); }
 .rt-cond button { height: 28px; width: 28px; border: 0; background: var(--surface-3); color: var(--text); font: 700 16px var(--font-body); cursor: pointer; }
 .rt-add { height: 32px; padding: 0 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: 600 14px var(--font-body); cursor: pointer; }
-.rt-head { display: flex; align-items: center; gap: 14px; margin: 14px 0 8px; font: 500 var(--fs-md) var(--font-body); }
+.rt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 8px; font: 500 var(--fs-md) var(--font-body); }
+.rt-head > span { white-space: nowrap; }
 .rt-head img { width: 34px; height: 34px; }
 .rt-head b { font: 800 var(--fs-lg) var(--font-body); }
 .rt-legend { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
@@ -13,3 +14,16 @@
 .rt-wrap { width: 100%; overflow-x: auto; background: var(--surface); border-radius: 12px; padding: 10px 12px; box-sizing: border-box; }
 .rt-wrap canvas { display: block; }
 .rt-tip { position: fixed; pointer-events: none; z-index: 60; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font: 500 13px var(--font-body); max-width: 300px; }
+/* 2026-12-17: trade buttons, the garbage-time switch, Trends (last 10 vs the 10 before) */
+.rt-trades { flex-wrap: wrap; }
+.rt-trades button:disabled { opacity: 0.45; cursor: default; }
+.rt-trend > p { margin: 6px 0; font: 500 var(--fs-base) var(--font-body); }
+.rt-sig { margin-bottom: 12px !important; }
+.rt-tw { width: 100%; overflow-x: auto; background: var(--surface); border-radius: 12px; padding: 6px 12px; box-sizing: border-box; margin: 10px 0 16px; }
+.rt-t { border-collapse: collapse; width: 100%; font: 500 var(--fs-base) var(--font-body); white-space: nowrap; }
+.rt-t th { text-align: left; font: var(--type-label); letter-spacing: var(--ls-label); text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.rt-t td { padding: 6px 10px; border-bottom: 1px solid var(--border-subtle); }
+.rt-t tr:last-child td { border-bottom: 0; }
+.rt-t td.rt-sigc { background: var(--surface-3); font-weight: 800; }
+.rt-head > span.rt-legend { white-space: normal; flex-wrap: wrap; margin-left: 0; }
+@media (min-width: 900px) { .rt-head > span.rt-legend { margin-left: auto; } }

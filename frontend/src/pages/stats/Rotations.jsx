@@ -11,6 +11,10 @@ import "./Rotations.css";
 // slices); color = how often he was on the floor at that moment across those games. Games narrowed by a date range and
 // conditions on players: played / played his normal minutes / missed. Static files from nba-pipeline/models/rotations.py
 // (public/rotations/<season>/). Stats never link into fantasy.
+// 2026-12-17 (commissioner): trade buttons (before / after each in-season trade with a top-10-minutes player; the
+// builder lists them), a no-garbage-time switch (per moment: only the games not yet in garbage time at that moment), and
+// Trends (the last 10 of the chosen games vs the 10 before: games, minutes, starts, last 5 minutes, five-man units; a
+// change beyond game-to-game noise is marked — permutation test, p ≤ 0.05).
 // NBA: the season in progress from the nightly upload (/nba/stats/rotations/…); last season's static files until it has one
 const SEASONS = { nba: "2026-27", wnba: "2026" };
 const FALLBACK = { nba: "/rotations/2025-26" };
@@ -28,7 +32,117 @@ function fences(mins) {
   return [q1 - 1.5 * iqr, q3 + 1.5 * iqr];
 }
 
-function Heat({ rows, slices, quarter, bin, nGames }) {
+// a change is marked when a random split of the same 2 × 10 games into two groups gives a gap that big under 5% of the
+// time (two-sided permutation test, 2,000 seeded shuffles: the marks don't flicker); fewer than 3 games a side = no call
+const SIG = 0.05;
+const mean = x => x.reduce((a, b) => a + b, 0) / x.length;
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function permP(a, b, N = 2000) {
+  if (a.length < 3 || b.length < 3) return 1;
+  const x = a.concat(b), n = x.length, na = a.length, tot = x.reduce((u, v) => u + v, 0);
+  const obs = Math.abs(mean(b) - mean(a));
+  if (obs < 1e-9) return 1;
+  const r = rng(n * 7919 + Math.round(tot * 1000)); let hit = 0;
+  for (let it = 0; it < N; it++) {
+    let sa = 0;
+    for (let i = 0; i < na; i++) { const j = i + Math.floor(r() * (n - i)); const t = x[i]; x[i] = x[j]; x[j] = t; sa += x[i]; }
+    if (Math.abs((tot - sa) / (n - na) - sa / na) >= obs - 1e-9) hit++;
+  }
+  return (hit + 1) / (N + 1);
+}
+// signed mark: +1 up, −1 down, 0 not beyond noise
+const mark = (a, b) => (permP(a, b) <= SIG ? Math.sign(mean(b) - mean(a)) : 0);
+// share of 30-second slice j before garbage time began (1 = all of it; no garbage time = 1)
+const fracOf = (g, j, bin, on) => (!on || g.gt == null ? 1 : Math.max(0, Math.min(1, (g.gt - j * bin) / bin)));
+const lastName = n => n.split(" ").slice(1).join(" ") || n;
+const niceDay = d => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const dayBefore = d => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+
+function trendsOf(T, games, S, bin, noGarb) {
+  const k = Math.min(10, Math.floor(games.length / 2));
+  if (k < 3) return null;
+  const last = games.slice(-k), prev = games.slice(-2 * k, -k), c0 = S - (5 * 60) / bin;
+  const per = (W, i) => {
+    const mins = [], close = [], played = [], st = []; let starts = 0, cOn = 0, cAv = 0;
+    for (const g of W) {
+      played.push(g.m[i] == null ? 0 : 1);
+      if (g.m[i] == null) continue;
+      mins.push(Math.max(0, g.m[i] - (noGarb ? (g.gs?.[i] || 0) / 60 : 0)));
+      st.push(g.st?.includes(i) ? 1 : 0);
+      if (g.st?.includes(i)) starts++;
+      let on = 0, av = 0;
+      for (let j = c0; j < S; j++) { const f = fracOf(g, j, bin, noGarb); av += f * bin; on += (g.s[i]?.[j] || 0) * f; }
+      if (av > 0) { close.push(on / av); cOn += on; cAv += av; }
+    }
+    return { gp: mins.length, played, st, mins, starts, close, mpg: mins.length ? mean(mins) : null, cl: cAv ? cOn / cAv : null, tot: mins.reduce((a, b) => a + b, 0) };
+  };
+  const rows = [];
+  T.players.forEach((p, i) => {
+    const P = per(prev, i), L = per(last, i);
+    if (!P.gp && !L.gp) return;
+    rows.push({ name: p.name, P, L, tg: mark(P.played, L.played), tm: mark(P.mins, L.mins), ts: mark(P.st, L.st), tc: mark(P.close, L.close) });
+  });
+  rows.sort((a, b) => b.L.tot - a.L.tot || b.P.tot - a.P.tot);
+  const lastCount = {};
+  T.players.forEach(p => { const l = lastName(p.name); lastCount[l] = (lastCount[l] || 0) + 1; });
+  const short = i => { const n = T.players[i].name, l = lastName(n); return lastCount[l] > 1 ? `${n[0]}. ${l}` : l; };
+  const uSec = u => (noGarb ? u[5] : u[5] + u[6]) / 60;
+  const units = new Map();
+  [prev, last].forEach((W, w) => W.forEach((g, gi) => (g.u || []).forEach(u => {
+    const key = u.slice(0, 5).join("-");
+    if (!units.has(key)) units.set(key, { ids: u.slice(0, 5), a: [new Array(k).fill(0), new Array(k).fill(0)] });
+    units.get(key).a[w][gi] += uSec(u);
+  })));
+  const U = [...units.values()].map(x => ({ name: x.ids.map(short).join(" · "), P: mean(x.a[0]), L: mean(x.a[1]), t: mark(x.a[0], x.a[1]) }))
+    .filter(x => Math.max(x.P, x.L) >= 1).sort((a, b) => Math.max(b.P, b.L) - Math.max(a.P, a.L)).slice(0, 10);
+  const sig = [];
+  for (const r of rows) {
+    const n = short(T.players.findIndex(p => p.name === r.name));
+    if (r.tg) sig.push(`${n} games ${r.P.gp} → ${r.L.gp}`);
+    if (r.tm) sig.push(`${n} minutes ${r.P.mpg.toFixed(1)} → ${r.L.mpg.toFixed(1)}`);
+    if (r.ts) sig.push(`${n} starts ${r.P.starts} of ${r.P.gp} → ${r.L.starts} of ${r.L.gp}`);
+    if (r.tc) sig.push(`${n} last 5 min ${Math.round(100 * r.P.cl)}% → ${Math.round(100 * r.L.cl)}%`);
+  }
+  for (const u of U) if (u.t) sig.push(`${u.name} ${u.P.toFixed(1)} → ${u.L.toFixed(1)} min`);
+  return { k, prev, last, rows, units: U, sig };
+}
+
+function Change({ a, b, t, fmt }) {
+  if (a == null && b == null) return <td />;
+  return <td className={t ? "rt-sigc" : undefined}>{a == null ? "–" : fmt(a)} → {b == null ? "–" : fmt(b)}{t ? (t > 0 ? " ▲" : " ▼") : ""}</td>;
+}
+
+function Trends({ tr }) {
+  if (!tr) return <p className="rb-empty">Needs at least 6 games.</p>;
+  const span = W => `${niceDay(W[0].d)} – ${niceDay(W[W.length - 1].d)}`;
+  return (
+    <div className="rt-trend">
+      <p>Last {tr.k} games ({span(tr.last)}) vs the {tr.k} before ({span(tr.prev)})</p>
+      <p className="rt-sig">{tr.sig.length ? <><b>Significant:</b> {tr.sig.join("; ")}</> : "Nothing significant."}</p>
+      <div className="rt-tw"><table className="rt-t">
+        <thead><tr><th>Player</th><th>Games</th><th>Minutes</th><th>Starts</th><th>Last 5 min</th></tr></thead>
+        <tbody>{tr.rows.map(r => (
+          <tr key={r.name}>
+            <td>{r.name}</td>
+            <Change a={r.P.gp} b={r.L.gp} t={r.tg} fmt={v => String(v)} />
+            <Change a={r.P.mpg} b={r.L.mpg} t={r.tm} fmt={v => v.toFixed(1)} />
+            <Change a={r.P.gp ? r.P.starts : null} b={r.L.gp ? r.L.starts : null} t={r.ts} fmt={v => String(v)} />
+            <Change a={r.P.cl} b={r.L.cl} t={r.tc} fmt={v => `${Math.round(100 * v)}%`} />
+          </tr>))}</tbody>
+      </table></div>
+      {tr.units.length > 0 && <div className="rt-tw"><table className="rt-t">
+        <thead><tr><th>Five-man unit</th><th>Minutes per game</th></tr></thead>
+        <tbody>{tr.units.map(u => (
+          <tr key={u.name}><td>{u.name}</td><Change a={u.P} b={u.L} t={u.t} fmt={v => v.toFixed(1)} /></tr>))}</tbody>
+      </table></div>}
+    </div>
+  );
+}
+
+function Heat({ rows, slices, quarter, bin, nGames, den, noGarb }) {
   const ref = useRef(null), wrap = useRef(null);
   const [w, setW] = useState(900);
   const [tip, setTip] = useState(null);
@@ -66,7 +180,9 @@ function Heat({ rows, slices, quarter, bin, nGames }) {
     if (row < 0 || row >= rows.length || q < 0 || q > 3 || inq < 0 || inq > pw) { setTip(null); return; }
     const j = q * perQ + Math.floor(inq / cw), sec = (j % perQ) * bin, clock = quarter * 60 - sec;
     const mm = Math.floor(clock / 60), ss = String(clock % 60).padStart(2, "0");
-    setTip({ x: e.clientX, y: e.clientY, t: `${rows[row].name} · Q${q + 1} ${mm}:${ss}: on the floor in ${Math.round(100 * rows[row].share[j])}% of the ${nGames} games` });
+    const n = noGarb ? Math.round(den[j]) : nGames;
+    setTip({ x: e.clientX, y: e.clientY, t: noGarb && n === 0 ? `Q${q + 1} ${mm}:${ss}: every game was garbage time by now`
+      : `${rows[row].name} · Q${q + 1} ${mm}:${ss}: on the floor in ${Math.round(100 * rows[row].share[j])}% of the ${n} games${noGarb ? " not yet in garbage time" : ""}` });
   };
   return (
     <div ref={wrap} className="rt-wrap">
@@ -85,6 +201,8 @@ export default function Rotations() {
   const [T, setT] = useState(null);
   const [conds, setConds] = useState([]);
   const [range, setRange] = useState(["", ""]);
+  const [noGarb, setNoGarb] = useState(false);
+  const [tab, setTab] = useState("rotation");
   useEffect(() => {
     fetch(`${B}/index.json`).then(r => { if (!r.ok) throw r; return r.json(); })
       .then(d => { setIdx(d); setTeam(t => (d.teams.includes(t) ? t : d.teams[0])); })
@@ -114,21 +232,37 @@ export default function Rotations() {
       return m == null && k >= info[c.p].first && k <= info[c.p].last;   // missed: a game inside his stretch with the team
     };
     const games = G.filter((g, k) => (!range[0] || g.d >= range[0]) && (!range[1] || g.d <= range[1]) && conds.every(c => ok(g, k, c)));
+    // no garbage time: each moment averages only the games not yet in garbage time then (den = how many)
+    const den = new Array(S).fill(0);
+    for (const g of games) for (let j = 0; j < S; j++) den[j] += fracOf(g, j, bin, noGarb);
     const rows = [];
     for (let i = 0; i < n; i++) {
       const on = new Array(S).fill(0); let gp = 0, mins = 0;
       for (const g of games) {
         if (g.m[i] == null) continue;
-        gp++; mins += g.m[i];
-        const s = g.s[i]; if (s) for (let j = 0; j < S; j++) on[j] += s[j] / bin;
+        gp++; mins += Math.max(0, g.m[i] - (noGarb ? (g.gs?.[i] || 0) / 60 : 0));
+        const s = g.s[i]; if (s) for (let j = 0; j < S; j++) on[j] += (s[j] * fracOf(g, j, bin, noGarb)) / bin;
       }
       if (gp === 0) continue;
-      rows.push({ name: T.players[i].name, gp, mpg: mins / gp, avg: mins / games.length, share: on.map(v => v / games.length) });
+      rows.push({ name: T.players[i].name, gp, mpg: mins / gp, avg: mins / games.length, share: on.map((v, j) => (den[j] > 0 ? v / den[j] : 0)) });
     }
     rows.sort((a, b) => b.avg - a.avg);
     const w = games.filter(g => g.pts > g.opts).length;
-    return { games, rows, w, l: games.length - w };
-  }, [T, idx, conds, range]);
+    return { games, rows, w, l: games.length - w, den, tr: trendsOf(T, games, S, bin, noGarb) };
+  }, [T, idx, conds, range, noGarb]);
+
+  // trade buttons: the whole season, then before / after each in-season trade the builder kept (a top-10-minutes player)
+  const presets = useMemo(() => {
+    if (!T?.trades?.length) return [];
+    const first = T.games[0]?.d || "", lastD = T.games[T.games.length - 1]?.d || "";
+    const out = [{ key: "all", label: "Whole season", r: [first, lastD] }];
+    for (const tr of T.trades) {
+      const who = tr.key.map(lastName).join(", "), title = `${niceDay(tr.d)}: in ${tr.in.join(", ") || "–"} · out ${tr.out.join(", ") || "–"}`;
+      out.push({ key: `${tr.d}b`, label: `Before ${who} trade`, r: [first, dayBefore(tr.d)], title });
+      out.push({ key: `${tr.d}a`, label: `After ${who} trade`, r: [tr.d, lastD], title, off: !T.games.some(g => g.d >= tr.d) });
+    }
+    return out;
+  }, [T]);
 
   return (
     <div className="site-ui stats-ui" style={{ minHeight: "100vh" }}>
@@ -145,7 +279,16 @@ export default function Rotations() {
             <label className="rt-dates">from <input type="date" value={range[0]} min={T.games[0]?.d} max={range[1]} onChange={e => setRange([e.target.value, range[1]])} /></label>
             <label className="rt-dates">to <input type="date" value={range[1]} min={range[0]} max={T.games[T.games.length - 1]?.d} onChange={e => setRange([range[0], e.target.value])} /></label>
           </>}
+          <div className="rb-seg" role="radiogroup" aria-label="Garbage time">
+            {[[false, "All minutes"], [true, "No garbage time"]].map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={noGarb === v} onClick={() => setNoGarb(v)}>{l}</button>)}
+          </div>
         </div>
+        {presets.length > 0 && <div className="rt-bar">
+          <div className="rb-seg rt-trades" role="radiogroup" aria-label="Trades">
+            {presets.map(p => <button key={p.key} type="button" role="radio" title={p.title} disabled={p.off}
+              aria-checked={presets.find(q => range[0] === q.r[0] && range[1] === q.r[1])?.key === p.key} onClick={() => setRange(p.r)}>{p.label}</button>)}
+          </div>
+        </div>}
         {T && <div className="rt-bar">
           {conds.map((c, k) => (
             <span key={k} className="rt-cond">
@@ -160,15 +303,19 @@ export default function Rotations() {
           <button type="button" className="rt-add" onClick={() => setConds(cs => [...cs, { p: 0, mode: "played" }])}>+ Only games when…</button>
         </div>}
         {view && <div className="rt-head">
+          <div className="rb-seg" role="radiogroup" aria-label="View">
+            {[["rotation", "Rotation"], ["trends", "Trends"]].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={tab === v} onClick={() => setTab(v)}>{l}</button>)}
+          </div>
           <TeamChip team={team} bare />
           <b>{view.w}-{view.l}</b>
           <span>{view.games.length} of {T.games.length} games</span>
-          <span className="rt-legend">on the floor in <i style={{ background: RAMP_CSS }} /> 0% · 25% · 50% · 75% · 100% of these games</span>
+          {tab === "rotation" && <span className="rt-legend">on the floor in <i style={{ background: RAMP_CSS }} /> 0% · 25% · 50% · 75% · 100% of these games</span>}
         </div>}
         {idx && !idx.teams.length && <p className="rb-empty">Not built yet.</p>}
         {!view && !(idx && !idx.teams.length) && <p style={{ fontSize: 14 }}>Loading…</p>}
         {view && (view.games.length === 0 ? <p className="rb-empty">No games match.</p>
-          : <Heat rows={view.rows} slices={idx.slices} quarter={idx.quarter} bin={idx.bin} nGames={view.games.length} />)}
+          : tab === "trends" ? <Trends tr={view.tr} />
+          : <Heat rows={view.rows} slices={idx.slices} quarter={idx.quarter} bin={idx.bin} nGames={view.games.length} den={view.den} noGarb={noGarb} />)}
       </div>
     </div>
   );
